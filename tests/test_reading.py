@@ -1,11 +1,23 @@
+import functools
+import os
 import unittest
+from unittest import mock
 
-from tests.support import copy_book, page, quietly, stub
+import httpx2
+from pydantic_ai import models
+
+from tests.support import assert_refuses_stale_readings, copy_book, page, quietly, stub
 from variorum import book
 from variorum.book import read_json
-from variorum.reading import build_prompt, read, succeeded
+from variorum.reading import build_prompt, openrouter_model, read, succeeded
 
 NAMES = ("first", "second", "third")
+# pydantic-ai sends a structured request only for a model it knows to take one.
+REAL_MODELS = {
+    "alpha/large": "anthropic/claude-sonnet-5.6",
+    "beta/large": "google/gemini-helium",
+    "beta/small": "google/gemini-3.8-flash",
+}
 
 
 class Read(unittest.TestCase):
@@ -49,6 +61,36 @@ class Read(unittest.TestCase):
                 for record in self.records():
                     self.assertNotIn("error", record)
                     self.assertEqual(record["cost_usd"], 0.02)
+
+    def test_a_reading_by_other_settings_is_refused(self):
+        calls = []
+        assert_refuses_stale_readings(self, lambda b: read(b, stub(page(), calls=calls)))
+        self.assertEqual(calls, [])
+
+    def test_a_failed_request_is_sent_once(self):
+        for status in (429, 500):
+            with self.subTest(status=status):
+                sent = []
+
+                def respond(request, status=status, sent=sent):
+                    sent.append(request)
+                    return httpx2.Response(status, json={}, headers={"retry-after": "0"})
+
+                client = httpx2.AsyncClient(transport=httpx2.MockTransport(respond))
+                root = copy_book(self, without=("readings", "pages"))
+                toml = root / "book.toml"
+                text = toml.read_text()
+                for stub_name, real_name in REAL_MODELS.items():
+                    text = text.replace(stub_name, real_name)
+                toml.write_text(text)
+                self.book = book.load(root)
+                with (
+                    mock.patch.dict(os.environ, OPENROUTER_API_KEY="k"),
+                    mock.patch.object(models, "ALLOW_MODEL_REQUESTS", True),
+                ):
+                    make = functools.partial(openrouter_model, http_client=client)
+                    status_code, _ = quietly(read, self.book, make)
+                self.assertEqual((status_code, len(sent)), (1, 3))
 
     def test_a_missing_image_is_a_failure(self):
         self.book.image(1).unlink()

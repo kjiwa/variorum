@@ -1,3 +1,4 @@
+import http.client
 import io
 import unittest
 from unittest import mock
@@ -31,6 +32,16 @@ class Fetch(unittest.TestCase):
         status, out, urlopen = self.fetch(JPEG)
         self.assertEqual((status, urlopen.call_count), (0, 0))
         self.assertIn("skipped", out)
+
+    def test_a_cut_off_download_fails_that_leaf_and_goes_on(self):
+        path = self.root / "book.toml"
+        path.write_text(path.read_text().replace("[1, 1]", "[1, 2]"))
+        self.book = book.load(self.root)
+        cut = http.client.IncompleteRead(b"")
+        with mock.patch("urllib.request.urlopen", side_effect=[cut, io.BytesIO(JPEG)]):
+            status, _ = quietly(fetch, self.book)
+        self.assertEqual(status, 1)
+        self.assertEqual([self.book.image(n).exists() for n in (1, 2)], [False, True])
 
     def test_something_other_than_an_image_is_not_kept(self):
         status, _, _ = self.fetch(b"<html>")

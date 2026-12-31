@@ -8,9 +8,10 @@ from pydantic import BaseModel, ConfigDict
 from pydantic_ai import Agent, BinaryContent, NativeOutput
 from pydantic_ai.models import Model
 from pydantic_ai.models.openrouter import OpenRouterModel
+from pydantic_ai.providers.openrouter import OpenRouterProvider
 from pydantic_ai.usage import RunUsage
 
-from variorum.book import PROVIDER, Book, Reader, read_json, write_json
+from variorum.book import PROVIDER, Book, BookError, Reader, read_json, write_json
 
 # The command owns its output.
 pydantic_ai.BANNER_ENABLED = False
@@ -66,8 +67,11 @@ def build_prompt(book: Book) -> str:
     ).strip()
 
 
-def openrouter_model(reader: Reader) -> Model:
-    return OpenRouterModel(reader.model.removeprefix(PROVIDER))
+def openrouter_model(reader: Reader, http_client=None) -> Model:
+    provider = OpenRouterProvider(http_client=http_client)
+    # A request the client sends again may be charged again and is recorded once.
+    provider.client.max_retries = 0
+    return OpenRouterModel(reader.model.removeprefix(PROVIDER), provider=provider)
 
 
 def _agent(model: Model, reader: Reader) -> Agent:
@@ -123,6 +127,21 @@ def succeeded(book: Book, reader: str, leaf: int) -> dict | None:
     return None if "error" in record else record
 
 
+def refuse_stale(book: Book) -> None:
+    """Stop before a reading made with other settings is counted under these."""
+    for leaf in book.leaves:
+        for reader in book.readers:
+            record = succeeded(book, reader.name, leaf)
+            if record is None:
+                continue
+            for key, now in (("model", reader.model), ("reasoning", reader.reasoning)):
+                if record.get(key) != now:
+                    raise BookError(
+                        f"{book.reading(reader.name, leaf)}: read with {key} {record.get(key)!r}, "
+                        f"book.toml has {now!r}; delete the file to read it again"
+                    )
+
+
 def _pending(book: Book) -> tuple[list[tuple[Reader, int]], int]:
     """The pages still to read, and how many cannot be read for want of an image."""
     pending, without_image = [], 0
@@ -154,6 +173,7 @@ async def _read_all(
 
 
 def read(book: Book, make_model: Callable[[Reader], Model] = openrouter_model) -> int:
+    refuse_stale(book)
     pending, without_image = _pending(book)
     failed = asyncio.run(_read_all(book, pending, make_model))
     return 1 if failed or without_image else 0

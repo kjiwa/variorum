@@ -1,5 +1,6 @@
 """fetch: one page image per body leaf from archive.org."""
 
+import http.client
 import urllib.request
 from urllib.parse import quote
 
@@ -26,7 +27,7 @@ def fetch(book: Book) -> int:
             continue
         try:
             write_bytes(target, _download(URL.format(quote(book.identifier), leaf)))
-        except (OSError, ValueError) as error:
+        except (OSError, ValueError, http.client.HTTPException) as error:
             failed += 1
             print(f"leaf {leaf}: failed: {error}")
             continue

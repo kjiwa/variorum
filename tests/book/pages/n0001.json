@@ -1,6 +1,11 @@
 {
  "leaf": 1,
  "printed_page": "1",
+ "printed_pages": {
+  "first": "1",
+  "second": "1",
+  "third": "1"
+ },
  "entries": [
   {
    "status": "agreed",

@@ -14,6 +14,8 @@ from pydantic_ai.models.function import FunctionModel
 from pydantic_ai.profiles import ModelProfile
 from pydantic_ai.usage import RequestUsage
 
+from variorum import book
+
 models.ALLOW_MODEL_REQUESTS = False
 
 BOOK = Path(__file__).parent / "book"
@@ -60,3 +62,19 @@ def copy_book(case, *, without=()) -> Path:
     root = Path(directory.name) / "book"
     shutil.copytree(BOOK, root, ignore=shutil.ignore_patterns(*without))
     return root
+
+
+def assert_refuses_stale_readings(case, command):
+    """A reading by a model or effort that book.toml no longer names stops the command."""
+    changes = (("openrouter:beta/large", "openrouter:gamma/large"), ('"low"', '"high"'))
+    for old, new in changes:
+        with case.subTest(new=new):
+            root = copy_book(case, without=("pages",))
+            toml = root / "book.toml"
+            toml.write_text(toml.read_text().replace(old, new, 1))
+            changed = book.load(root)
+            before = changed.reading("second", 1).read_text()
+            with case.assertRaisesRegex(book.BookError, r"second.n0001\.json: .*delete"):
+                quietly(command, changed)
+            case.assertEqual(changed.reading("second", 1).read_text(), before)
+            case.assertFalse(changed.page(1).exists())

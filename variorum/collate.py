@@ -6,7 +6,7 @@ from collections import Counter
 from difflib import SequenceMatcher
 
 from variorum.book import Book, write_json
-from variorum.reading import succeeded
+from variorum.reading import refuse_stale, succeeded
 
 FIELDS = ("headword", "pos", "gloss")
 GAP = -0.15
@@ -65,11 +65,12 @@ def _align(columns: list[dict], reader: str, entries: list[dict]) -> list[dict]:
     ]
     score, likeness = _scores(keys, [compare_key(e["headword"]) for e in entries])
     merged, i, j = [], len(columns), len(entries)
+    # The edges hold products, not sums, so only an inner cell's score is compared.
     while i or j:
         if i and j and score[i][j] == score[i - 1][j - 1] + likeness[i - 1][j - 1]:
             merged.append(columns[i - 1] | {reader: entries[j - 1]})
             i, j = i - 1, j - 1
-        elif i and score[i][j] == score[i - 1][j] + GAP:
+        elif i and (not j or score[i][j] == score[i - 1][j] + GAP):
             merged.append(columns[i - 1])
             i -= 1
         else:
@@ -87,25 +88,37 @@ def align(readings: dict[str, list[dict]]) -> list[dict]:
     return columns
 
 
-def _agreed_by(column: dict, vendors: dict[str, str]) -> str | None:
-    """The first configured reader of the only reading that two vendors give, or None."""
-    groups: dict[tuple, list[str]] = {}
+def _agreed_by(keys: dict[str, object], vendors: dict[str, str]) -> str | None:
+    """The first configured reader of the only key that two vendors give, or None."""
+    groups: dict[object, list[str]] = {}
     for reader in vendors:
-        if reader in column:
-            key = tuple(compare_key(column[reader][field]) for field in FIELDS)
-            groups.setdefault(key, []).append(reader)
+        if reader in keys:
+            groups.setdefault(keys[reader], []).append(reader)
     backed = [readers for readers in groups.values() if len({vendors[r] for r in readers}) > 1]
     return backed[0][0] if len(backed) == 1 else None
+
+
+def _as_read(text: str) -> str:
+    return unicodedata.normalize("NFC", text)
 
 
 def judge(column: dict, vendors: dict[str, str]) -> dict:
     """The page entry for one column; vendors maps reader to vendor in configured order."""
     variants = {reader: column.get(reader) for reader in vendors}
-    reader = _agreed_by(column, vendors)
+    keys = {
+        reader: tuple(compare_key(entry[field]) for field in FIELDS)
+        for reader, entry in column.items()
+    }
+    reader = _agreed_by(keys, vendors)
     if reader is None:
         return {"status": "disputed", "variants": variants}
-    text = {field: canonical(column[reader][field]) for field in FIELDS}
+    text = {field: _as_read(column[reader][field]) for field in FIELDS}
     return {"status": "agreed", **text, "variants": variants}
+
+
+def _printed_page(values: dict[str, str], vendors: dict[str, str]) -> str | None:
+    reader = _agreed_by({name: compare_key(value) for name, value in values.items()}, vendors)
+    return None if reader is None else _as_read(values[reader])
 
 
 def _merge_leaf(book: Book, leaf: int) -> bool:
@@ -116,14 +129,21 @@ def _merge_leaf(book: Book, leaf: int) -> bool:
     vendors = {reader.name: reader.vendor for reader in book.readers}
     columns = align({name: record["entries"] for name, record in records.items()})
     entries = [judge(column, vendors) for column in columns]
-    printed = records[book.readers[0].name]["printed_page"]
-    write_json(book.page(leaf), {"leaf": leaf, "printed_page": printed, "entries": entries})
+    printed = {name: record["printed_page"] for name, record in records.items()}
+    page = {
+        "leaf": leaf,
+        "printed_page": _printed_page(printed, vendors),
+        "printed_pages": printed,
+        "entries": entries,
+    }
+    write_json(book.page(leaf), page)
     agreed = sum(entry["status"] == "agreed" for entry in entries)
     print(f"leaf {leaf}: {agreed} agreed, {len(entries) - agreed} disputed")
     return True
 
 
 def merge(book: Book) -> int:
+    refuse_stale(book)
     waiting = 0
     for leaf in book.leaves:
         if book.page(leaf).exists():

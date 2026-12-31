@@ -5,10 +5,14 @@ import re
 import tomllib
 from dataclasses import dataclass
 from pathlib import Path
+from typing import get_args, get_type_hints
+
+from pydantic_ai.models.openrouter import OpenRouterReasoning
 
 PROVIDER = "openrouter:"
 TEXT_KEYS = ("identifier", "headword_language", "gloss_language", "script", "notes")
 KEYS = {*TEXT_KEYS, "body_leaves", "parts_of_speech", "readers"}
+EFFORTS = get_args(get_type_hints(OpenRouterReasoning)["effort"])
 
 
 class BookError(Exception):
@@ -51,47 +55,84 @@ class Book:
         return f"https://archive.org/details/{self.identifier}/page/n{leaf}"
 
 
-def _reader(name: str, table: dict) -> Reader:
-    if not re.fullmatch(r"[A-Za-z0-9_-]+", name):
-        raise BookError(f"reader {name!r}: use letters, digits, - and _; the name is a directory")
-    if unknown := table.keys() - {"model", "reasoning"}:
-        raise BookError(f"reader {name}: unknown keys {', '.join(sorted(unknown))}")
+def _require(holds: bool, message: str) -> None:
+    if not holds:
+        raise BookError(message)
+
+
+def _reader(name: str, table: object) -> Reader:
+    # The name is a directory, and some filesystems do not tell cases apart.
+    _require(
+        re.fullmatch(r"[a-z0-9-]+", name) is not None,
+        f"reader {name!r}: a name is lowercase letters, digits and -",
+    )
+    _require(isinstance(table, dict), f"reader {name}: must be a table, not {table!r}")
+    unknown = ", ".join(sorted(table.keys() - {"model", "reasoning"}))
+    _require(not unknown, f"reader {name}: unknown keys {unknown}")
     model = table.get("model", "")
-    if not re.fullmatch(rf"{PROVIDER}[^/]+/.+", model):
-        raise BookError(f"reader {name}: model must be {PROVIDER}<vendor>/<model>, not {model!r}")
-    return Reader(name, model, table.get("reasoning"))
+    _require(
+        isinstance(model, str) and re.fullmatch(rf"{PROVIDER}[^/]+/.+", model) is not None,
+        f"reader {name}: model must be {PROVIDER}<vendor>/<model>, not {model!r}",
+    )
+    reasoning = table.get("reasoning")
+    _require(
+        reasoning is None or reasoning in EFFORTS,
+        f"reader {name}: reasoning must be one of {', '.join(EFFORTS)}, not {reasoning!r}",
+    )
+    return Reader(name, model, reasoning)
 
 
-def _leaves(value: list) -> range:
-    if (
-        len(value) != 2
-        or not all(isinstance(n, int) for n in value)
-        or not 0 <= value[0] <= value[1]
-    ):
-        raise BookError(f"body_leaves must be [first, last], not {value!r}")
+def _readers(value: object) -> tuple[Reader, ...]:
+    _require(isinstance(value, dict), f"readers must be tables, not {value!r}")
+    readers = tuple(_reader(name, table) for name, table in value.items())
+    _require(
+        len({reader.vendor for reader in readers}) > 1,
+        "readers must come from at least two vendors to agree on anything",
+    )
+    return readers
+
+
+def _leaves(value: object) -> range:
+    _require(
+        isinstance(value, list)
+        and [type(n) for n in value] == [int, int]
+        and 0 <= value[0] <= value[1],
+        f"body_leaves must be [first, last], not {value!r}",
+    )
     return range(value[0], value[1] + 1)
+
+
+def _strings(key: str, value: object) -> tuple[str, ...]:
+    _require(
+        isinstance(value, list) and all(isinstance(item, str) for item in value),
+        f"{key} must be a list of strings, not {value!r}",
+    )
+    return tuple(value)
+
+
+def _book(root: Path, settings: dict) -> Book:
+    missing = ", ".join(sorted(KEYS - settings.keys()))
+    _require(not missing, f"missing {missing}")
+    unknown = ", ".join(sorted(settings.keys() - KEYS))
+    _require(not unknown, f"unknown keys {unknown}")
+    for key in TEXT_KEYS:
+        _require(isinstance(settings[key], str), f"{key} must be a string, not {settings[key]!r}")
+    return Book(
+        root=root,
+        leaves=_leaves(settings["body_leaves"]),
+        parts_of_speech=_strings("parts_of_speech", settings["parts_of_speech"]),
+        readers=_readers(settings["readers"]),
+        **{key: settings[key] for key in TEXT_KEYS},
+    )
 
 
 def load(root: Path) -> Book:
     path = root / "book.toml"
     try:
-        settings = tomllib.loads(path.read_text(encoding="utf-8"))
-    except (OSError, tomllib.TOMLDecodeError) as error:
-        raise BookError(f"{path}: {error}") from error
-    if missing := KEYS - settings.keys():
-        raise BookError(f"{path}: missing {', '.join(sorted(missing))}")
-    if unknown := settings.keys() - KEYS:
-        raise BookError(f"{path}: unknown keys {', '.join(sorted(unknown))}")
-    readers = tuple(_reader(name, table) for name, table in settings["readers"].items())
-    if len({reader.vendor for reader in readers}) < 2:
-        raise BookError(f"{path}: readers must come from at least two vendors to agree on anything")
-    return Book(
-        root=root,
-        leaves=_leaves(settings["body_leaves"]),
-        parts_of_speech=tuple(settings["parts_of_speech"]),
-        readers=readers,
-        **{key: settings[key] for key in TEXT_KEYS},
-    )
+        return _book(root, tomllib.loads(path.read_text(encoding="utf-8")))
+    except (OSError, ValueError, BookError) as error:
+        # One line, whatever the parser or a value's repr holds.
+        raise BookError(f"{path}: {' '.join(str(error).split())}") from error
 
 
 def read_json(path: Path) -> dict:

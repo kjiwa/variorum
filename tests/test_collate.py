@@ -1,8 +1,17 @@
 import unittest
 
-from tests.support import BOOK, ENTRIES, copy_book, entry, page, quietly, stub
+from tests.support import (
+    BOOK,
+    ENTRIES,
+    assert_refuses_stale_readings,
+    copy_book,
+    entry,
+    page,
+    quietly,
+    stub,
+)
 from variorum import book
-from variorum.book import read_json
+from variorum.book import read_json, write_json
 from variorum.collate import align, canonical, compare_key, judge, merge
 from variorum.reading import read
 
@@ -60,6 +69,12 @@ class Judge(unittest.TestCase):
         entries = column(self.A, self.A, self.B) | {"fourth": entry(*self.B)}
         self.assertEqual(judge(entries, vendors)["status"], "disputed")
 
+    def test_the_stored_text_is_as_read_in_nfc(self):
+        word = ("\u0a96'\u0a9f", "n.", "cafe\u0301 \u0a96\u0ac7\u0abe")
+        found = judge(column(word, word, word), VENDORS)
+        self.assertEqual(found["headword"], "\u0a96'\u0a9f")
+        self.assertEqual(found["gloss"], "caf\u00e9 \u0a96\u0ac7\u0abe")
+
 
 class Align(unittest.TestCase):
     def test_a_dropped_entry_does_not_shift_the_rest(self):
@@ -68,6 +83,14 @@ class Align(unittest.TestCase):
         self.assertEqual(len(columns), 6)
         self.assertEqual([c.get("second") is None for c in columns].index(True), 2)
         self.assertEqual(columns[3]["second"], columns[3]["first"])
+
+    def test_a_reader_with_no_match_for_many_entries(self):
+        full = [entry(w, "n.", "x") for w in "ab cd ef gh ij kl mn op qr".split()]
+        for other in ([], full[7:], full[:2]):
+            with self.subTest(matched=len(other)):
+                columns = align({"first": full, "second": other})
+                self.assertEqual([c["first"] for c in columns], full)
+                self.assertEqual([c["second"] for c in columns if "second" in c], other)
 
 
 class Merge(unittest.TestCase):
@@ -99,3 +122,19 @@ class Merge(unittest.TestCase):
         quietly(merge, self.book)
         first = read_json(self.book.page(1))["entries"][0]
         self.assertEqual(sorted(first["variants"]), ["first", "second", "third"])
+
+    def test_the_printed_page_needs_two_vendors(self):
+        cases = ((("5", "5", "6"), "5"), (("5", "6", "6"), None), (("", "", ""), ""))
+        for values, expected in cases:
+            with self.subTest(values=values):
+                self.book = book.load(copy_book(self, without=("pages",)))
+                for name, value in zip(VENDORS, values, strict=True):
+                    path = self.book.reading(name, 1)
+                    write_json(path, read_json(path) | {"printed_page": value})
+                quietly(merge, self.book)
+                found = read_json(self.book.page(1))
+                self.assertEqual(found["printed_page"], expected)
+                self.assertEqual(found["printed_pages"], dict(zip(VENDORS, values, strict=True)))
+
+    def test_a_reading_by_other_settings_is_refused(self):
+        assert_refuses_stale_readings(self, merge)

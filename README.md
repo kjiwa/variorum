@@ -56,8 +56,11 @@ model = "openrouter:google/gemini-3.8-flash"
 reasoning = "low"
 ```
 
-A reader's name is its directory under `readings/`. Its vendor is the part of
-`model` before the `/`, and there must be readers from at least two vendors.
+A reader's name is its directory under `readings/`: lowercase letters, digits
+and hyphens. Its vendor is the part of `model` between `openrouter:` and `/`,
+and there must be readers from at least two vendors. `read` and `merge` refuse
+a reading made with another `model` or `reasoning` than `book.toml` now gives;
+delete the file to read that page again.
 
 ## Agreement
 
@@ -70,7 +73,11 @@ carry every reader's variant under `variants`, `null` where a reader has none.
 Two readings are the same when they differ only in spacing, punctuation or
 zero-width joiners, or in encodings that print alike. For Gujarati text that
 means two-part vowel signs and an apostrophe standing for the anusvara. The
-agreed text is that of the first such reader in `book.toml`.
+agreed text is that of the first such reader in `book.toml`, as read, in
+Unicode NFC.
+
+A page's `printed_page` is agreed the same way, `null` otherwise, with each
+reader's value under `printed_pages`.
 
 `merge` waits until every reader has read a leaf, and never rewrites a page. To
 settle a dispute, edit `pages/n0000.json`: add `headword`, `pos` and `gloss` to
