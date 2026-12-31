@@ -1,7 +1,7 @@
 import unittest
 from pathlib import Path
 
-from tests.support import BOOK, copy_book, quietly
+from tests.support import BOOK, copy_book, drop_identifier, quietly
 from variorum import book
 from variorum.book import read_json, write_json
 from variorum.checks import check, known_mark, order_key
@@ -36,6 +36,15 @@ class Check(unittest.TestCase):
     def test_missing_page(self):
         self.book.page(1).unlink()
         self.assert_fails("missing pages: 1")
+
+    def test_a_case_without_an_identifier_names_the_image(self):
+        drop_identifier(self.book.root)
+        self.book = book.load(self.book.root)
+        self.book.page(1).unlink()
+        status, out = quietly(check, self.book)
+        self.assertEqual(status, 1)
+        self.assertIn(f"missing pages: leaf 1\n  {self.book.image(1)}\n", out)
+        self.assertNotIn("archive.org", out)
 
     def test_differing_entry_counts(self):
         self.edit(self.book.reading("second", 1), lambda entries: entries.pop())

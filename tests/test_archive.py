@@ -3,7 +3,7 @@ import io
 import unittest
 from unittest import mock
 
-from tests.support import copy_book, quietly
+from tests.support import copy_book, drop_identifier, quietly
 from variorum import book
 from variorum.archive import fetch
 
@@ -42,6 +42,14 @@ class Fetch(unittest.TestCase):
             status, _ = quietly(fetch, self.book)
         self.assertEqual(status, 1)
         self.assertEqual([self.book.image(n).exists() for n in (1, 2)], [False, True])
+
+    def test_a_book_without_an_identifier_has_nothing_to_download(self):
+        drop_identifier(self.root)
+        self.book = book.load(self.root)
+        with mock.patch("urllib.request.urlopen") as urlopen:
+            with self.assertRaisesRegex(book.BookError, r"images/ as n0000\.jpg"):
+                quietly(fetch, self.book)
+        urlopen.assert_not_called()
 
     def test_something_other_than_an_image_is_not_kept(self):
         status, _, _ = self.fetch(b"<html>")

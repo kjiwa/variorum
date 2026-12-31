@@ -6,7 +6,16 @@ from unittest import mock
 import httpx2
 from pydantic_ai import models
 
-from tests.support import assert_refuses_stale_readings, copy_book, page, quietly, stub
+from tests.support import (
+    BOOK,
+    assert_refuses_stale_readings,
+    copy_book,
+    drop_identifier,
+    edit_settings,
+    page,
+    quietly,
+    stub,
+)
 from variorum import book
 from variorum.book import read_json
 from variorum.reading import build_prompt, openrouter_model, read, succeeded
@@ -18,6 +27,23 @@ REAL_MODELS = {
     "beta/large": "google/gemini-helium",
     "beta/small": "google/gemini-3.8-flash",
 }
+
+TWO_COLUMN_PROMPT = (
+    "This is one page of a Exemplish-Sample dictionary printed in Latin script, in two "
+    "columns. Read the left column from top to bottom, then the right column.\n\n"
+    "Each entry is: a Exemplish headword in bold (it may be several words), then one or "
+    "more part-of-speech abbreviations, then a Sample gloss that may wrap onto indented "
+    "continuation lines. The book's part-of-speech abbreviations include: n., v., adj.\n\n"
+    "Transcribe every entry verbatim in the script it is printed in. Do not translate, "
+    "transliterate, normalise spelling or correct apparent errors: a Exemplish headword "
+    "need not be a standard Sample word. Join a gloss that wraps over several lines into "
+    "one string, and rejoin a word hyphenated across a line break. Ignore the running "
+    "header, the page number, watermark text and handwriting, except that printed_page "
+    "is the printed page number at the top of the page in the digits as printed, or an "
+    "empty string if there is none. If you cannot read a character with confidence, give "
+    "your best reading and set uncertain to true for that entry.\n\n"
+    "A headword is printed before its part of speech."
+)
 
 
 class Read(unittest.TestCase):
@@ -62,6 +88,15 @@ class Read(unittest.TestCase):
                     self.assertNotIn("error", record)
                     self.assertEqual(record["cost_usd"], 0.02)
 
+    def test_an_image_that_is_not_a_jpeg_is_not_sent(self):
+        self.book.image(1).write_bytes(b"\x89PNG image")
+        calls = []
+        status, out = quietly(read, self.book, stub(page(), calls=calls))
+        self.assertEqual((status, calls), (1, []))
+        self.assertEqual(out.count("not a JPEG"), 3)
+        for record in self.records():
+            self.assertIn("not a JPEG", record["error"])
+
     def test_a_reading_by_other_settings_is_refused(self):
         calls = []
         assert_refuses_stale_readings(self, lambda b: read(b, stub(page(), calls=calls)))
@@ -97,6 +132,27 @@ class Read(unittest.TestCase):
         status, out = quietly(read, self.book, stub(page()))
         self.assertEqual(status, 1)
         self.assertIn("run fetch first", out)
+
+    def test_a_missing_image_without_an_identifier_is_named(self):
+        drop_identifier(self.book.root)
+        self.book = book.load(self.book.root)
+        self.book.image(1).unlink()
+        status, out = quietly(read, self.book, stub(page()))
+        self.assertEqual(status, 1)
+        self.assertIn(f"failed: no image at {self.book.image(1)}", out)
+        self.assertNotIn("fetch", out)
+
+    def test_two_columns_leave_the_prompt_as_it_was(self):
+        self.assertEqual(build_prompt(book.load(BOOK)), TWO_COLUMN_PROMPT)
+        edit_settings(self.book.root, "notes =", "columns = 2\nnotes =")
+        self.assertEqual(build_prompt(book.load(self.book.root)), TWO_COLUMN_PROMPT)
+
+    def test_one_column_is_said_to_be_one(self):
+        edit_settings(self.book.root, "notes =", "columns = 1\nnotes =")
+        prompt = build_prompt(book.load(self.book.root))
+        self.assertIn("script, in one column.\n\nEach entry is:", prompt)
+        self.assertNotIn("left column", prompt)
+        self.assertNotIn("right column", prompt)
 
     def test_the_prompt_takes_the_book_from_its_settings(self):
         prompt = build_prompt(self.book)

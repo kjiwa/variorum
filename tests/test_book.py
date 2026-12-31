@@ -1,6 +1,6 @@
 import unittest
 
-from tests.support import BOOK, copy_book
+from tests.support import BOOK, copy_book, drop_identifier, edit_settings
 from variorum import book
 
 
@@ -17,8 +17,31 @@ class Load(unittest.TestCase):
         self.assertEqual(loaded.leaves, range(1, 2))
         self.assertEqual([r.vendor for r in loaded.readers], ["alpha", "beta", "beta"])
 
+    def test_a_book_without_an_identifier_links_to_its_images(self):
+        root = copy_book(self)
+        drop_identifier(root)
+        loaded = book.load(root)
+        self.assertIsNone(loaded.identifier)
+        self.assertEqual(loaded.link(1), str(root / "images" / "n0001.jpg"))
+
+    def test_columns_are_two_unless_set(self):
+        self.assertEqual(book.load(BOOK).columns, 2)
+        for columns in (1, 2):
+            with self.subTest(columns=columns):
+                root = copy_book(self)
+                edit_settings(root, "notes =", f"columns = {columns}\nnotes =")
+                self.assertEqual(book.load(root).columns, columns)
+
+    def test_refuses_columns_other_than_one_or_two(self):
+        for columns in ("0", "3", '"1"', "true", "1.0"):
+            with self.subTest(columns=columns):
+                self.assert_refused("notes =", f"columns = {columns}\nnotes =", "columns must be")
+
     def test_refuses_a_value_of_the_wrong_type(self):
         cases = (
+            ('identifier = "synthetic-book"', "identifier = 5", "identifier must be"),
+            ('identifier = "synthetic-book"', 'identifier = ""', "identifier must be"),
+            ('identifier = "synthetic-book"', 'identifier = " "', "identifier must be"),
             ("body_leaves = [1, 1]", "body_leaves = 13", "body_leaves"),
             ("body_leaves = [1, 1]", "body_leaves = [true, 1]", "body_leaves"),
             ('notes = "', 'notes = 5 # "', "notes"),

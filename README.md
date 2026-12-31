@@ -1,12 +1,12 @@
 # variorum
 
-Reads a scanned dictionary on archive.org with several vision models, keeps
-where they agree and every variant where they differ.
+Reads a scanned dictionary with several vision models, keeps where they agree
+and every variant where they differ.
 
 [![check](https://github.com/kjiwa/variorum/actions/workflows/check.yml/badge.svg)](https://github.com/kjiwa/variorum/actions/workflows/check.yml)
 
-It is for printed bilingual dictionaries set in two columns. This repository
-holds the tool and no book: no page image and no transcription.
+It is for printed bilingual dictionaries set in one or two columns. This
+repository holds the tool and no book: no page image and no transcription.
 
 ## Use
 
@@ -14,12 +14,13 @@ holds the tool and no book: no page image and no transcription.
 uvx variorum <command> <book directory>
 ```
 
-A book directory starts as one file, `book.toml`. Each command adds to it and
-skips what is already there, so a command that stopped is run again.
+A book directory starts as `book.toml`, with the page images too when they are
+not on archive.org. Each command adds to it and skips what is already there, so
+a command that stopped is run again.
 
 | Command | Does | Writes |
 |---|---|---|
-| `fetch` | downloads one page image per body leaf | `images/n0000.jpg` |
+| `fetch` | downloads one page image per body leaf from archive.org | `images/n0000.jpg` |
 | `read` | has each reader transcribe each image | `readings/<reader>/n0000.json` |
 | `merge` | marks each entry agreed or disputed | `pages/n0000.json` |
 | `check` | counts what still needs a person | nothing |
@@ -29,11 +30,15 @@ skips what is already there, so a command that stopped is run again.
 
 ## book.toml
 
-Every key is required except a reader's `reasoning`, and no other key is
-accepted.
+Every key is required except `identifier`, `columns` and a reader's
+`reasoning`, and no other key is accepted. Leave out `identifier` for a book
+with no archive.org item: put the page images in `images/` yourself, one JPEG
+per leaf, as `n0000.jpg`. `fetch` has nothing to download for such a book and
+exits 2.
 
 ```toml
 identifier = "my-scanned-dictionary"   # archive.org item
+columns = 2                            # 1 or 2 to a page; 2 if left out
 body_leaves = [13, 240]                # first and last leaf with entries
 headword_language = "Cornish"
 gloss_language = "English"
@@ -87,7 +92,8 @@ page.
 ## Checking
 
 `check` prints a count of each of these, then each case with its archive.org
-page link, and exits 0 only when all are zero:
+page link, or the image's path when the book has no archive.org item, and
+exits 0 only when all are zero:
 
 - body leaves with no page
 - leaves where the readers found different numbers of entries
