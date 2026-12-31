@@ -1,0 +1,47 @@
+{
+ "leaf": 1,
+ "model": "openrouter:beta/large",
+ "reasoning": "low",
+ "printed_page": "1",
+ "entries": [
+  {
+   "headword": "blen",
+   "pos": "n.",
+   "gloss": "a small grey stone",
+   "uncertain": false
+  },
+  {
+   "headword": "crait",
+   "pos": "v.",
+   "gloss": "to fold twice",
+   "uncertain": false
+  },
+  {
+   "headword": "dovu",
+   "pos": "adj.",
+   "gloss": "slow to cool",
+   "uncertain": false
+  },
+  {
+   "headword": "fimble",
+   "pos": "n.",
+   "gloss": "a lid without a pot",
+   "uncertain": false
+  },
+  {
+   "headword": "grusk",
+   "pos": "v.",
+   "gloss": "to walk on gravel",
+   "uncertain": false
+  },
+  {
+   "headword": "hapo",
+   "pos": "adj.",
+   "gloss": "nearly round",
+   "uncertain": false
+  }
+ ],
+ "input_tokens": 100,
+ "output_tokens": 50,
+ "cost_usd": 0.01
+}

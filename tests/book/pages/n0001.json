@@ -1,0 +1,162 @@
+{
+ "leaf": 1,
+ "printed_page": "1",
+ "entries": [
+  {
+   "status": "agreed",
+   "headword": "blen",
+   "pos": "n.",
+   "gloss": "a small grey stone",
+   "variants": {
+    "first": {
+     "headword": "blen",
+     "pos": "n.",
+     "gloss": "a small grey stone",
+     "uncertain": false
+    },
+    "second": {
+     "headword": "blen",
+     "pos": "n.",
+     "gloss": "a small grey stone",
+     "uncertain": false
+    },
+    "third": {
+     "headword": "blen",
+     "pos": "n.",
+     "gloss": "a small grey stone",
+     "uncertain": false
+    }
+   }
+  },
+  {
+   "status": "agreed",
+   "headword": "crait",
+   "pos": "v.",
+   "gloss": "to fold twice",
+   "variants": {
+    "first": {
+     "headword": "crait",
+     "pos": "v.",
+     "gloss": "to fold twice",
+     "uncertain": false
+    },
+    "second": {
+     "headword": "crait",
+     "pos": "v.",
+     "gloss": "to fold twice",
+     "uncertain": false
+    },
+    "third": {
+     "headword": "crait",
+     "pos": "v.",
+     "gloss": "to fold twice",
+     "uncertain": false
+    }
+   }
+  },
+  {
+   "status": "agreed",
+   "headword": "dovu",
+   "pos": "adj.",
+   "gloss": "slow to cool",
+   "variants": {
+    "first": {
+     "headword": "dovu",
+     "pos": "adj.",
+     "gloss": "slow to cool",
+     "uncertain": false
+    },
+    "second": {
+     "headword": "dovu",
+     "pos": "adj.",
+     "gloss": "slow to cool",
+     "uncertain": false
+    },
+    "third": {
+     "headword": "dovu",
+     "pos": "adj.",
+     "gloss": "slow to cool",
+     "uncertain": false
+    }
+   }
+  },
+  {
+   "status": "agreed",
+   "headword": "fimble",
+   "pos": "n.",
+   "gloss": "a lid without a pot",
+   "variants": {
+    "first": {
+     "headword": "fimble",
+     "pos": "n.",
+     "gloss": "a lid without a pot",
+     "uncertain": false
+    },
+    "second": {
+     "headword": "fimble",
+     "pos": "n.",
+     "gloss": "a lid without a pot",
+     "uncertain": false
+    },
+    "third": {
+     "headword": "fimble",
+     "pos": "n.",
+     "gloss": "a lid without a pot",
+     "uncertain": false
+    }
+   }
+  },
+  {
+   "status": "agreed",
+   "headword": "grusk",
+   "pos": "v.",
+   "gloss": "to walk on gravel",
+   "variants": {
+    "first": {
+     "headword": "grusk",
+     "pos": "v.",
+     "gloss": "to walk on gravel",
+     "uncertain": false
+    },
+    "second": {
+     "headword": "grusk",
+     "pos": "v.",
+     "gloss": "to walk on gravel",
+     "uncertain": false
+    },
+    "third": {
+     "headword": "grusk",
+     "pos": "v.",
+     "gloss": "to walk on gravel",
+     "uncertain": false
+    }
+   }
+  },
+  {
+   "status": "agreed",
+   "headword": "hapo",
+   "pos": "adj.",
+   "gloss": "nearly round",
+   "variants": {
+    "first": {
+     "headword": "hapo",
+     "pos": "adj.",
+     "gloss": "nearly round",
+     "uncertain": false
+    },
+    "second": {
+     "headword": "hapo",
+     "pos": "adj.",
+     "gloss": "nearly round",
+     "uncertain": false
+    },
+    "third": {
+     "headword": "hapo",
+     "pos": "adj.",
+     "gloss": "nearly round",
+     "uncertain": false
+    }
+   }
+  }
+ ]
+}

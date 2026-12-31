@@ -1,0 +1,19 @@
+# A made-up book: the page image is drawn, and no word in it is real.
+identifier = "synthetic-book"
+body_leaves = [1, 1]
+headword_language = "Exemplish"
+gloss_language = "Sample"
+script = "Latin"
+parts_of_speech = ["n.", "v.", "adj."]
+notes = "A headword is printed before its part of speech."
+
+[readers.first]
+model = "openrouter:alpha/large"
+
+[readers.second]
+model = "openrouter:beta/large"
+reasoning = "low"
+
+[readers.third]
+model = "openrouter:beta/small"
+reasoning = "low"
