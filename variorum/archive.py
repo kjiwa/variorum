@@ -4,7 +4,7 @@ import http.client
 import urllib.request
 from urllib.parse import quote
 
-from variorum.book import Book, write_bytes
+from variorum.book import Book, BookError, write_bytes
 
 URL = "https://archive.org/download/{}/page/n{}.jpg"
 
@@ -19,6 +19,11 @@ def _download(url: str) -> bytes:
 
 
 def fetch(book: Book) -> int:
+    if book.identifier is None:
+        raise BookError(
+            f"{book.root}: book.toml has no identifier to download from; "
+            "put the page images in images/ as n0000.jpg files"
+        )
     failed = 0
     for leaf in book.leaves:
         target = book.image(leaf)

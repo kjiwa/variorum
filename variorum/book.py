@@ -10,8 +10,9 @@ from typing import get_args, get_type_hints
 from pydantic_ai.models.openrouter import OpenRouterReasoning
 
 PROVIDER = "openrouter:"
-TEXT_KEYS = ("identifier", "headword_language", "gloss_language", "script", "notes")
+TEXT_KEYS = ("headword_language", "gloss_language", "script", "notes")
 KEYS = {*TEXT_KEYS, "body_leaves", "parts_of_speech", "readers"}
+OPTIONAL_KEYS = {"identifier", "columns"}
 EFFORTS = get_args(get_type_hints(OpenRouterReasoning)["effort"])
 
 
@@ -33,7 +34,7 @@ class Reader:
 @dataclass(frozen=True)
 class Book:
     root: Path
-    identifier: str
+    identifier: str | None
     headword_language: str
     gloss_language: str
     script: str
@@ -41,6 +42,7 @@ class Book:
     leaves: range
     parts_of_speech: tuple[str, ...]
     readers: tuple[Reader, ...]
+    columns: int
 
     def image(self, leaf: int) -> Path:
         return self.root / "images" / f"n{leaf:04d}.jpg"
@@ -52,6 +54,8 @@ class Book:
         return self.root / "pages" / f"n{leaf:04d}.json"
 
     def link(self, leaf: int) -> str:
+        if self.identifier is None:
+            return str(self.image(leaf))
         return f"https://archive.org/details/{self.identifier}/page/n{leaf}"
 
 
@@ -110,15 +114,27 @@ def _strings(key: str, value: object) -> tuple[str, ...]:
     return tuple(value)
 
 
+def _identifier(value: object) -> str | None:
+    _require(value is None or isinstance(value, str), f"identifier must be a string, not {value!r}")
+    return value
+
+
+def _columns(value: object) -> int:
+    _require(type(value) is int and value in (1, 2), f"columns must be 1 or 2, not {value!r}")
+    return value
+
+
 def _book(root: Path, settings: dict) -> Book:
     missing = ", ".join(sorted(KEYS - settings.keys()))
     _require(not missing, f"missing {missing}")
-    unknown = ", ".join(sorted(settings.keys() - KEYS))
+    unknown = ", ".join(sorted(settings.keys() - KEYS - OPTIONAL_KEYS))
     _require(not unknown, f"unknown keys {unknown}")
     for key in TEXT_KEYS:
         _require(isinstance(settings[key], str), f"{key} must be a string, not {settings[key]!r}")
     return Book(
         root=root,
+        identifier=_identifier(settings.get("identifier")),
+        columns=_columns(settings.get("columns", 2)),
         leaves=_leaves(settings["body_leaves"]),
         parts_of_speech=_strings("parts_of_speech", settings["parts_of_speech"]),
         readers=_readers(settings["readers"]),

@@ -64,6 +64,17 @@ def copy_book(case, *, without=()) -> Path:
     return root
 
 
+def edit_settings(root: Path, old: str, new: str) -> None:
+    path = root / "book.toml"
+    text = path.read_text()
+    assert old in text, old
+    path.write_text(text.replace(old, new))
+
+
+def drop_identifier(root: Path) -> None:
+    edit_settings(root, 'identifier = "synthetic-book"\n', "")
+
+
 def assert_refuses_stale_readings(case, command):
     """A reading by a model or effort that book.toml no longer names stops the command."""
     changes = (("openrouter:beta/large", "openrouter:gamma/large"), ('"low"', '"high"'))

@@ -22,9 +22,13 @@ WORKERS = 4
 
 SYSTEM = "You transcribe scanned pages of a printed dictionary exactly as printed."
 
+LAYOUTS = {
+    1: "in one column.",
+    2: "in two columns. Read the left column from top to bottom, then the right column.",
+}
+
 PROMPT = """\
-This is one page of a {headword}-{gloss} dictionary printed in {script} script, in two columns. \
-Read the left column from top to bottom, then the right column.
+This is one page of a {headword}-{gloss} dictionary printed in {script} script, {layout}
 
 Each entry is: a {headword} headword in bold (it may be several words), then one or more \
 part-of-speech abbreviations, then a {gloss} gloss that may wrap onto indented continuation lines. \
@@ -62,6 +66,7 @@ def build_prompt(book: Book) -> str:
         headword=book.headword_language,
         gloss=book.gloss_language,
         script=book.script,
+        layout=LAYOUTS[book.columns],
         parts=", ".join(book.parts_of_speech),
         notes=book.notes.strip(),
     ).strip()
@@ -151,7 +156,9 @@ def _pending(book: Book) -> tuple[list[tuple[Reader, int]], int]:
                 print(f"leaf {leaf}, {reader.name}: skipped, reading exists")
             elif not book.image(leaf).exists():
                 without_image += 1
-                print(f"leaf {leaf}, {reader.name}: failed: no image; run fetch first")
+                image = book.image(leaf)
+                hint = "; run fetch first" if book.identifier is not None else f" at {image}"
+                print(f"leaf {leaf}, {reader.name}: failed: no image{hint}")
             else:
                 pending.append((reader, leaf))
     return pending, without_image
