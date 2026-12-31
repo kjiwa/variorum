@@ -88,6 +88,15 @@ class Read(unittest.TestCase):
                     self.assertNotIn("error", record)
                     self.assertEqual(record["cost_usd"], 0.02)
 
+    def test_an_image_that_is_not_a_jpeg_is_not_sent(self):
+        self.book.image(1).write_bytes(b"\x89PNG image")
+        calls = []
+        status, out = quietly(read, self.book, stub(page(), calls=calls))
+        self.assertEqual((status, calls), (1, []))
+        self.assertEqual(out.count("not a JPEG"), 3)
+        for record in self.records():
+            self.assertIn("not a JPEG", record["error"])
+
     def test_a_reading_by_other_settings_is_refused(self):
         calls = []
         assert_refuses_stale_readings(self, lambda b: read(b, stub(page(), calls=calls)))

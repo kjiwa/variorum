@@ -115,7 +115,10 @@ def _strings(key: str, value: object) -> tuple[str, ...]:
 
 
 def _identifier(value: object) -> str | None:
-    _require(value is None or isinstance(value, str), f"identifier must be a string, not {value!r}")
+    _require(
+        value is None or (isinstance(value, str) and value.strip() != ""),
+        f"identifier must be an archive.org item, or left out, not {value!r}",
+    )
     return value
 
 

@@ -40,6 +40,8 @@ class Load(unittest.TestCase):
     def test_refuses_a_value_of_the_wrong_type(self):
         cases = (
             ('identifier = "synthetic-book"', "identifier = 5", "identifier must be"),
+            ('identifier = "synthetic-book"', 'identifier = ""', "identifier must be"),
+            ('identifier = "synthetic-book"', 'identifier = " "', "identifier must be"),
             ("body_leaves = [1, 1]", "body_leaves = 13", "body_leaves"),
             ("body_leaves = [1, 1]", "body_leaves = [true, 1]", "body_leaves"),
             ('notes = "', 'notes = 5 # "', "notes"),

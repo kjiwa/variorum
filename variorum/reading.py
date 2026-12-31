@@ -94,6 +94,8 @@ def _agent(model: Model, reader: Reader) -> Agent:
 
 
 async def _transcribe(agent: Agent, prompt: str, image: bytes, usage: RunUsage) -> Page:
+    if not image.startswith(b"\xff\xd8"):
+        raise ValueError("the image is not a JPEG")
     content = [prompt, BinaryContent(data=image, media_type="image/jpeg")]
     result = await agent.run(content, usage=usage)
     if result.response.finish_reason == "length":

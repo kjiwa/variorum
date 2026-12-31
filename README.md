@@ -32,8 +32,9 @@ a command that stopped is run again.
 
 Every key is required except `identifier`, `columns` and a reader's
 `reasoning`, and no other key is accepted. Leave out `identifier` for a book
-with no archive.org item: put the page images in `images/` yourself, one per
-leaf, as `n0000.jpg`, and `fetch` has nothing to download.
+with no archive.org item: put the page images in `images/` yourself, one JPEG
+per leaf, as `n0000.jpg`. `fetch` has nothing to download for such a book and
+exits 2.
 
 ```toml
 identifier = "my-scanned-dictionary"   # archive.org item
