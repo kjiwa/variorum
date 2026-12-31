@@ -1,2 +1,115 @@
 # variorum
-Reads a scanned dictionary on archive.org with several vision models, keeps where they agree and every variant where they differ.
+
+Reads a scanned dictionary on archive.org with several vision models, keeps
+where they agree and every variant where they differ.
+
+[![check](https://github.com/kjiwa/variorum/actions/workflows/check.yml/badge.svg)](https://github.com/kjiwa/variorum/actions/workflows/check.yml)
+
+It is for printed bilingual dictionaries set in two columns. This repository
+holds the tool and no book: no page image and no transcription.
+
+## Use
+
+```sh
+uvx --from git+https://github.com/kjiwa/variorum variorum <command> <book directory>
+```
+
+A book directory starts as one file, `book.toml`. Each command adds to it and
+skips what is already there, so a command that stopped is run again.
+
+| Command | Does | Writes |
+|---|---|---|
+| `fetch` | downloads one page image per body leaf | `images/n0000.jpg` |
+| `read` | has each reader transcribe each image | `readings/<reader>/n0000.json` |
+| `merge` | marks each entry agreed or disputed | `pages/n0000.json` |
+| `check` | counts what still needs a person | nothing |
+
+`fetch`, `read` and `merge` exit 1 if a page could not be done. All four exit
+2 on an unusable `book.toml` or file.
+
+## book.toml
+
+Every key is required except a reader's `reasoning`, and no other key is
+accepted.
+
+```toml
+identifier = "my-scanned-dictionary"   # archive.org item
+body_leaves = [13, 240]                # first and last leaf with entries
+headword_language = "Cornish"
+gloss_language = "English"
+script = "Latin"
+parts_of_speech = ["n.", "v.", "adj.", "n. pl."]
+notes = """
+How this book prints things, added to the prompt: its abbreviations, unusual
+letters and typographic habits.
+"""
+
+[readers.sonnet]
+model = "openrouter:anthropic/claude-sonnet-5.6"
+
+[readers.helium]
+model = "openrouter:google/gemini-helium"
+reasoning = "low"
+
+[readers.flash]
+model = "openrouter:google/gemini-3.8-flash"
+reasoning = "low"
+```
+
+A reader's name is its directory under `readings/`: lowercase letters, digits
+and hyphens. Its vendor is the part of `model` between `openrouter:` and `/`,
+and there must be readers from at least two vendors. `read` and `merge` refuse
+a reading made with another `model` or `reasoning` than `book.toml` now gives;
+delete the file to read that page again.
+
+## Agreement
+
+`merge` lines up the readers' entries on a leaf by headword. An entry is
+`agreed` when one reading of its headword, part of speech and gloss is given by
+readers from two vendors, and no other reading is. Otherwise it is `disputed`,
+which includes two readers of one vendor agreeing against the rest. Both kinds
+carry every reader's variant under `variants`, `null` where a reader has none.
+
+Two readings are the same when they differ only in spacing, punctuation or
+zero-width joiners, or in encodings that print alike. For Gujarati text that
+means two-part vowel signs and an apostrophe standing for the anusvara. The
+agreed text is that of the first such reader in `book.toml`, as read, in
+Unicode NFC.
+
+A page's `printed_page` is agreed the same way, `null` otherwise, with each
+reader's value under `printed_pages`.
+
+`merge` waits until every reader has read a leaf, and never rewrites a page. To
+settle a dispute, edit `pages/n0000.json`: add `headword`, `pos` and `gloss` to
+the entry and set its `status` to `agreed`. To merge a leaf again, delete its
+page.
+
+## Checking
+
+`check` prints a count of each of these, then each case with its archive.org
+page link, and exits 0 only when all are zero:
+
+- body leaves with no page
+- leaves where the readers found different numbers of entries
+- part-of-speech marks outside `parts_of_speech`
+- agreed headwords out of order within a leaf
+- disputed entries
+
+Order is by code point, ignoring case and anything after a colon. Gujarati
+anusvara sorts after the consonants and the under-dot is ignored. A real book
+may keep a different order in places, so read this count as a list to look at.
+
+## Cost
+
+`read` needs an [OpenRouter](https://openrouter.ai) key in
+`OPENROUTER_API_KEY`. Give the key a spending limit. Each reading records its
+tokens and, in `cost_usd`, the charge OpenRouter reported, including earlier
+failed attempts on that page. Models and prices change what a page costs; read
+one leaf first and add up its `cost_usd` before reading a whole book.
+
+A response that fails or is cut off is recorded with an `error` and read again
+the next time `read` runs.
+
+## License
+
+[MIT](LICENSE)
