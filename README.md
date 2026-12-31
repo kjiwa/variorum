@@ -11,7 +11,7 @@ holds the tool and no book: no page image and no transcription.
 ## Use
 
 ```sh
-uvx --from git+https://github.com/kjiwa/variorum variorum <command> <book directory>
+uvx variorum <command> <book directory>
 ```
 
 A book directory starts as one file, `book.toml`. Each command adds to it and
