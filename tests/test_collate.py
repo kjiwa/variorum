@@ -69,6 +69,20 @@ class Judge(unittest.TestCase):
         entries = column(self.A, self.A, self.B) | {"fourth": entry(*self.B)}
         self.assertEqual(judge(entries, vendors)["status"], "disputed")
 
+    def test_a_reading_needs_a_reader_who_is_certain_of_it(self):
+        unsure = (*self.A, True)
+        cases = (
+            ((unsure, unsure, self.B), "disputed"),
+            ((unsure, unsure, unsure), "disputed"),
+            ((unsure, self.A, self.B), "agreed"),
+            ((self.A, unsure, unsure), "agreed"),
+        )
+        for readings, status in cases:
+            with self.subTest(readings=readings):
+                found = judge(column(*readings), VENDORS)
+                self.assertEqual(found["status"], status)
+                self.assertEqual("gloss" in found, status == "agreed")
+
     def test_the_stored_text_is_as_read_in_nfc(self):
         word = ("\u0a96'\u0a9f", "n.", "cafe\u0301 \u0a96\u0ac7\u0abe")
         found = judge(column(word, word, word), VENDORS)

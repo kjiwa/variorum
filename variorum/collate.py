@@ -88,14 +88,14 @@ def align(readings: dict[str, list[dict]]) -> list[dict]:
     return columns
 
 
-def _agreed_by(keys: dict[str, object], vendors: dict[str, str]) -> str | None:
-    """The first configured reader of the only key that two vendors give, or None."""
+def _backers(keys: dict[str, object], vendors: dict[str, str]) -> list[str]:
+    """The readers, in configured order, of the only key that two vendors give; none otherwise."""
     groups: dict[object, list[str]] = {}
     for reader in vendors:
         if reader in keys:
             groups.setdefault(keys[reader], []).append(reader)
     backed = [readers for readers in groups.values() if len({vendors[r] for r in readers}) > 1]
-    return backed[0][0] if len(backed) == 1 else None
+    return backed[0] if len(backed) == 1 else []
 
 
 def _as_read(text: str) -> str:
@@ -109,16 +109,16 @@ def judge(column: dict, vendors: dict[str, str]) -> dict:
         reader: tuple(compare_key(entry[field]) for field in FIELDS)
         for reader, entry in column.items()
     }
-    reader = _agreed_by(keys, vendors)
-    if reader is None:
+    backers = _backers(keys, vendors)
+    if all(column[reader]["uncertain"] for reader in backers):
         return {"status": "disputed", "variants": variants}
-    text = {field: _as_read(column[reader][field]) for field in FIELDS}
+    text = {field: _as_read(column[backers[0]][field]) for field in FIELDS}
     return {"status": "agreed", **text, "variants": variants}
 
 
 def _printed_page(values: dict[str, str], vendors: dict[str, str]) -> str | None:
-    reader = _agreed_by({name: compare_key(value) for name, value in values.items()}, vendors)
-    return None if reader is None else _as_read(values[reader])
+    backers = _backers({name: compare_key(value) for name, value in values.items()}, vendors)
+    return _as_read(values[backers[0]]) if backers else None
 
 
 def _merge_leaf(book: Book, leaf: int) -> bool:

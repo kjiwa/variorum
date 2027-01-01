@@ -29,8 +29,8 @@ ENTRIES = [
 ]
 
 
-def entry(headword: str, pos: str, gloss: str) -> dict:
-    return {"headword": headword, "pos": pos, "gloss": gloss, "uncertain": False}
+def entry(headword: str, pos: str, gloss: str, uncertain: bool = False) -> dict:
+    return {"headword": headword, "pos": pos, "gloss": gloss, "uncertain": uncertain}
 
 
 def page(entries=ENTRIES) -> str:

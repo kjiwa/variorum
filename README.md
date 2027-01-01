@@ -71,9 +71,10 @@ delete the file to read that page again.
 
 `merge` lines up the readers' entries on a leaf by headword. An entry is
 `agreed` when one reading of its headword, part of speech and gloss is given by
-readers from two vendors, and no other reading is. Otherwise it is `disputed`,
-which includes two readers of one vendor agreeing against the rest. Both kinds
-carry every reader's variant under `variants`, `null` where a reader has none.
+readers from two vendors, no other reading is, and one of those readers did not
+mark it `uncertain`. Otherwise it is `disputed`, which includes two readers of
+one vendor agreeing against the rest. Both kinds carry every reader's variant
+under `variants`, `null` where a reader has none.
 
 Two readings are the same when they differ only in spacing, punctuation or
 zero-width joiners, or in encodings that print alike. For Gujarati text that
@@ -81,9 +82,9 @@ means two-part vowel signs and an apostrophe standing for the anusvara. The
 agreed text is that of the first such reader in `book.toml`, as read, in
 Unicode NFC.
 
-A page's `printed_page` is agreed the same way, `null` otherwise, with each
-reader's value under `printed_pages`. To settle a page number, edit
-`printed_page`.
+A page's `printed_page` is the one value that readers from two vendors give,
+`null` when there is none, with each reader's value under `printed_pages`. To
+settle a page number, edit `printed_page`.
 
 `merge` waits until every reader has read a leaf, and never rewrites a page. To
 settle a dispute, edit `pages/n0000.json`: add `headword`, `pos` and `gloss` to
