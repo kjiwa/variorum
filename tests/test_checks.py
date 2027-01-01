@@ -2,7 +2,14 @@ import re
 import unittest
 from pathlib import Path
 
-from tests.support import BOOK, copy_book, drop_identifier, edit_settings, quietly
+from tests.support import (
+    BOOK,
+    copy_book,
+    drop_identifier,
+    edit_settings,
+    mark_unreadable,
+    quietly,
+)
 from variorum import book
 from variorum.book import read_json, write_json
 from variorum.checks import check, known_mark, order_key
@@ -27,7 +34,7 @@ class Check(unittest.TestCase):
 
     def test_the_clean_book_passes(self):
         status, out = quietly(check, book.load(BOOK))
-        self.assertEqual((status, out.count(": 0")), (0, 6))
+        self.assertEqual((status, out.count(": 0")), (0, 7))
 
     def test_the_disputed_copy_fails(self):
         status, out = quietly(check, book.load(DISPUTED))
@@ -50,6 +57,15 @@ class Check(unittest.TestCase):
     def test_differing_entry_counts(self):
         self.edit(self.book.reading("second", 1), lambda entries: entries.pop())
         self.assert_fails("differing entry counts: 1")
+
+    def test_a_leaf_a_reader_cannot_read_is_counted_and_its_reading_left_out(self):
+        mark_unreadable(self.book.root, "beta/small")
+        self.book = book.load(self.book.root)
+        self.edit(self.book.reading("third", 1), lambda entries: entries.pop())
+        self.assert_fails("leaves a reader cannot read: 1")
+        _, out = quietly(check, self.book)
+        self.assertIn("leaves a reader cannot read: leaf 1: third\n", out)
+        self.assertIn("differing entry counts: 0", out)
 
     def test_part_of_speech_outside_the_set(self):
         self.edit(self.book.page(1), lambda entries: entries[0].update(pos="adv."))

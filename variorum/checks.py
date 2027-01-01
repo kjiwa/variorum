@@ -8,6 +8,7 @@ from variorum.reading import succeeded
 ORDER = str.maketrans({"\u0a82": "\u0aba", "\u0abc": None})
 MISSING = "missing pages"
 COUNTS = "differing entry counts"
+UNREADABLE = "leaves a reader cannot read"
 NUMBERS = "printed page numbers in doubt"
 MARKS = "part-of-speech marks outside the set"
 INVERSIONS = "order inversions"
@@ -62,11 +63,19 @@ def _page_failures(book: Book, leaf: int) -> list[tuple[str, int, str]]:
 
 
 def _count_failures(book: Book, leaf: int) -> list[tuple[str, int, str]]:
-    records = {reader.name: succeeded(book, reader.name, leaf) for reader in book.readers}
+    records = {reader.name: succeeded(book, reader.name, leaf) for reader in book.readers_of(leaf)}
     counts = {name: len(record["entries"]) for name, record in records.items() if record}
     if len(set(counts.values())) < 2:
         return []
     return [(COUNTS, leaf, ": " + ", ".join(f"{name} {n}" for name, n in counts.items()))]
+
+
+def _unreadable_failures(book: Book) -> list[tuple[str, int, str]]:
+    return [
+        (UNREADABLE, leaf, f": {reader.name}")
+        for reader in book.readers
+        for leaf in reader.unreadable
+    ]
 
 
 def _offset(leaf: int, printed: object) -> int | None:
@@ -108,8 +117,9 @@ def check(book: Book) -> int:
         failure
         for leaf in book.leaves
         for failure in _page_failures(book, leaf) + _count_failures(book, leaf)
-    ] + _number_failures(book)
-    kinds = (MISSING, COUNTS, NUMBERS, MARKS, INVERSIONS, DISPUTED)
+    ]
+    failures += _unreadable_failures(book) + _number_failures(book)
+    kinds = (MISSING, COUNTS, UNREADABLE, NUMBERS, MARKS, INVERSIONS, DISPUTED)
     for kind in kinds:
         print(f"{kind}: {sum(found == kind for found, _, _ in failures)}")
     for kind, leaf, detail in sorted(failures, key=lambda f: (kinds.index(f[0]), f[1])):

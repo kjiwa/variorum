@@ -25,6 +25,7 @@ class Reader:
     name: str
     model: str
     reasoning: str | None
+    unreadable: tuple[int, ...]
 
     @property
     def vendor(self) -> str:
@@ -53,6 +54,10 @@ class Book:
     def page(self, leaf: int) -> Path:
         return self.root / "pages" / f"n{leaf:04d}.json"
 
+    def readers_of(self, leaf: int) -> tuple[Reader, ...]:
+        """The readers that do not list the leaf as unreadable."""
+        return tuple(reader for reader in self.readers if leaf not in reader.unreadable)
+
     def link(self, leaf: int) -> str:
         if self.identifier is None:
             return str(self.image(leaf))
@@ -71,7 +76,7 @@ def _reader(name: str, table: object) -> Reader:
         f"reader {name!r}: a name is lowercase letters, digits and -",
     )
     _require(isinstance(table, dict), f"reader {name}: must be a table, not {table!r}")
-    unknown = ", ".join(sorted(table.keys() - {"model", "reasoning"}))
+    unknown = ", ".join(sorted(table.keys() - {"model", "reasoning", "unreadable"}))
     _require(not unknown, f"reader {name}: unknown keys {unknown}")
     model = table.get("model", "")
     _require(
@@ -83,7 +88,12 @@ def _reader(name: str, table: object) -> Reader:
         reasoning is None or reasoning in EFFORTS,
         f"reader {name}: reasoning must be one of {', '.join(EFFORTS)}, not {reasoning!r}",
     )
-    return Reader(name, model, reasoning)
+    unreadable = table.get("unreadable", [])
+    _require(
+        isinstance(unreadable, list) and all(type(leaf) is int for leaf in unreadable),
+        f"reader {name}: unreadable must be a list of leaves, not {unreadable!r}",
+    )
+    return Reader(name, model, reasoning, tuple(unreadable))
 
 
 def _readers(value: object) -> tuple[Reader, ...]:
@@ -104,6 +114,12 @@ def _leaves(value: object) -> range:
         f"body_leaves must be [first, last], not {value!r}",
     )
     return range(value[0], value[1] + 1)
+
+
+def _require_body_leaves(readers: tuple[Reader, ...], leaves: range) -> None:
+    for reader in readers:
+        outside = ", ".join(str(leaf) for leaf in reader.unreadable if leaf not in leaves)
+        _require(not outside, f"reader {reader.name}: unreadable {outside} outside body_leaves")
 
 
 def _strings(key: str, value: object) -> tuple[str, ...]:
@@ -134,7 +150,7 @@ def _book(root: Path, settings: dict) -> Book:
     _require(not unknown, f"unknown keys {unknown}")
     for key in TEXT_KEYS:
         _require(isinstance(settings[key], str), f"{key} must be a string, not {settings[key]!r}")
-    return Book(
+    found = Book(
         root=root,
         identifier=_identifier(settings.get("identifier")),
         columns=_columns(settings.get("columns", 2)),
@@ -143,6 +159,8 @@ def _book(root: Path, settings: dict) -> Book:
         readers=_readers(settings["readers"]),
         **{key: settings[key] for key in TEXT_KEYS},
     )
+    _require_body_leaves(found.readers, found.leaves)
+    return found
 
 
 def load(root: Path) -> Book:

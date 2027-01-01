@@ -154,7 +154,9 @@ def _pending(book: Book) -> tuple[list[tuple[Reader, int]], int]:
     pending, without_image = [], 0
     for leaf in book.leaves:
         for reader in book.readers:
-            if succeeded(book, reader.name, leaf) is not None:
+            if leaf in reader.unreadable:
+                print(f"leaf {leaf}, {reader.name}: skipped, unreadable")
+            elif succeeded(book, reader.name, leaf) is not None:
                 print(f"leaf {leaf}, {reader.name}: skipped, reading exists")
             elif not book.image(leaf).exists():
                 without_image += 1

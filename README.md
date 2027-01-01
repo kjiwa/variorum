@@ -31,7 +31,7 @@ a command that stopped is run again.
 ## book.toml
 
 Every key is required except `identifier`, `columns` and a reader's
-`reasoning`, and no other key is accepted. Leave out `identifier` for a book
+`reasoning` and `unreadable`, and no other key is accepted. Leave out `identifier` for a book
 with no archive.org item: put the page images in `images/` yourself, one JPEG
 per leaf, as `n0000.jpg`. `fetch` has nothing to download for such a book and
 exits 2.
@@ -59,6 +59,7 @@ reasoning = "low"
 [readers.flash]
 model = "openrouter:google/gemini-3.8-flash"
 reasoning = "low"
+unreadable = [118]                     # body leaves this reader cannot read
 ```
 
 A reader's name is its directory under `readings/`: lowercase letters, digits
@@ -66,6 +67,10 @@ and hyphens. Its vendor is the part of `model` between `openrouter:` and `/`,
 and there must be readers from at least two vendors. `read` and `merge` refuse
 a reading made with another `model` or `reasoning` than `book.toml` now gives;
 delete the file to read that page again.
+
+A reader lists under `unreadable` the leaves it cannot read, as when its
+provider's content filter stops it there on every attempt. `read` sends it none
+of them.
 
 ## Agreement
 
@@ -86,7 +91,10 @@ A page's `printed_page` is the one value that readers from two vendors give,
 `null` when there is none, with each reader's value under `printed_pages`. To
 settle a page number, edit `printed_page`.
 
-`merge` waits until every reader has read a leaf, and never rewrites a page. To
+`merge` waits until every reader has read a leaf, and never rewrites a page. A
+reader that lists the leaf as `unreadable` is not waited for: its variant and
+its page number are `null` in the page. The readers left must still come from
+two vendors, or the leaf is not merged. To
 settle a dispute, edit `pages/n0000.json`: add `headword`, `pos` and `gloss` to
 the entry and set its `status` to `agreed`. To merge a leaf again, delete its
 page.
@@ -99,6 +107,7 @@ exits 0 only when all are zero:
 
 - body leaves with no page
 - leaves where the readers found different numbers of entries
+- leaves a reader lists as `unreadable`, once for each such reader
 - printed page numbers no two vendors gave, or that run on from neither the
   numbered page before nor the one after
 - part-of-speech marks outside `parts_of_speech`

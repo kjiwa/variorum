@@ -116,20 +116,25 @@ def judge(column: dict, vendors: dict[str, str]) -> dict:
     return {"status": "agreed", **text, "variants": variants}
 
 
-def _printed_page(values: dict[str, str], vendors: dict[str, str]) -> str | None:
-    backers = _backers({name: compare_key(value) for name, value in values.items()}, vendors)
+def _printed_page(values: dict[str, str | None], vendors: dict[str, str]) -> str | None:
+    keys = {name: compare_key(value) for name, value in values.items() if value is not None}
+    backers = _backers(keys, vendors)
     return _as_read(values[backers[0]]) if backers else None
 
 
 def _merge_leaf(book: Book, leaf: int) -> bool:
-    records = {reader.name: succeeded(book, reader.name, leaf) for reader in book.readers}
+    readers = book.readers_of(leaf)
+    if len({reader.vendor for reader in readers}) < 2:
+        print(f"leaf {leaf}: not merged, the readers that can read it are not of two vendors")
+        return False
+    records = {reader.name: succeeded(book, reader.name, leaf) for reader in readers}
     if waiting := [name for name, record in records.items() if record is None]:
         print(f"leaf {leaf}: not merged, no reading from {', '.join(waiting)}")
         return False
     vendors = {reader.name: reader.vendor for reader in book.readers}
     columns = align({name: record["entries"] for name, record in records.items()})
     entries = [judge(column, vendors) for column in columns]
-    printed = {name: record["printed_page"] for name, record in records.items()}
+    printed = {name: records[name]["printed_page"] if name in records else None for name in vendors}
     page = {
         "leaf": leaf,
         "printed_page": _printed_page(printed, vendors),

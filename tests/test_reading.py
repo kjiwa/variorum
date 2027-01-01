@@ -12,6 +12,7 @@ from tests.support import (
     copy_book,
     drop_identifier,
     edit_settings,
+    mark_unreadable,
     page,
     quietly,
     stub,
@@ -87,6 +88,15 @@ class Read(unittest.TestCase):
                 for record in self.records():
                     self.assertNotIn("error", record)
                     self.assertEqual(record["cost_usd"], 0.02)
+
+    def test_a_leaf_a_reader_cannot_read_is_not_sent(self):
+        mark_unreadable(self.book.root, "beta/small")
+        self.book = book.load(self.book.root)
+        calls = []
+        status, out = quietly(read, self.book, stub(page(), calls=calls))
+        self.assertEqual((status, len(calls)), (0, 2))
+        self.assertIn("leaf 1, third: skipped, unreadable\n", out)
+        self.assertFalse(self.book.reading("third", 1).exists())
 
     def test_an_image_that_is_not_a_jpeg_is_not_sent(self):
         self.book.image(1).write_bytes(b"\x89PNG image")

@@ -75,6 +75,12 @@ def drop_identifier(root: Path) -> None:
     edit_settings(root, 'identifier = "synthetic-book"\n', "")
 
 
+def mark_unreadable(root: Path, model: str) -> None:
+    """List leaf 1 as unreadable under the reader of this model."""
+    line = f'model = "openrouter:{model}"'
+    edit_settings(root, line, f"{line}\nunreadable = [1]")
+
+
 def assert_refuses_stale_readings(case, command):
     """A reading by a model or effort that book.toml no longer names stops the command."""
     changes = (("openrouter:beta/large", "openrouter:gamma/large"), ('"low"', '"high"'))

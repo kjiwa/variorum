@@ -1,6 +1,6 @@
 import unittest
 
-from tests.support import BOOK, copy_book, drop_identifier, edit_settings
+from tests.support import BOOK, copy_book, drop_identifier, edit_settings, mark_unreadable
 from variorum import book
 
 
@@ -36,6 +36,20 @@ class Load(unittest.TestCase):
         for columns in ("0", "3", '"1"', "true", "1.0"):
             with self.subTest(columns=columns):
                 self.assert_refused("notes =", f"columns = {columns}\nnotes =", "columns must be")
+
+    def test_a_reader_lists_the_leaves_it_cannot_read(self):
+        self.assertEqual([r.unreadable for r in book.load(BOOK).readers], [(), (), ()])
+        root = copy_book(self)
+        mark_unreadable(root, "beta/small")
+        loaded = book.load(root)
+        self.assertEqual([r.unreadable for r in loaded.readers], [(), (), (1,)])
+        self.assertEqual([r.name for r in loaded.readers_of(1)], ["first", "second"])
+
+    def test_refuses_unreadable_that_is_not_leaves_of_the_body(self):
+        model = 'model = "openrouter:beta/small"'
+        for leaves in ("1", '["1"]', "[true]", "[1.0]", "[0]", "[1, 2]"):
+            with self.subTest(leaves=leaves):
+                self.assert_refused(model, f"{model}\nunreadable = {leaves}", "third: unreadable")
 
     def test_refuses_a_value_of_the_wrong_type(self):
         cases = (
