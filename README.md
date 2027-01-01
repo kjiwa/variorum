@@ -31,7 +31,7 @@ a command that stopped is run again.
 ## book.toml
 
 Every key is required except `identifier`, `columns` and a reader's
-`reasoning`, and no other key is accepted. Leave out `identifier` for a book
+`reasoning` and `unreadable`, and no other key is accepted. Leave out `identifier` for a book
 with no archive.org item: put the page images in `images/` yourself, one JPEG
 per leaf, as `n0000.jpg`. `fetch` has nothing to download for such a book and
 exits 2.
@@ -59,6 +59,7 @@ reasoning = "low"
 [readers.flash]
 model = "openrouter:google/gemini-3.8-flash"
 reasoning = "low"
+unreadable = [118]                     # body leaves this reader cannot read
 ```
 
 A reader's name is its directory under `readings/`: lowercase letters, digits
@@ -67,13 +68,18 @@ and there must be readers from at least two vendors. `read` and `merge` refuse
 a reading made with another `model` or `reasoning` than `book.toml` now gives;
 delete the file to read that page again.
 
+A reader lists under `unreadable` the leaves it cannot read, as when its
+provider's content filter stops it there on every attempt. `read` sends it none
+of them.
+
 ## Agreement
 
 `merge` lines up the readers' entries on a leaf by headword. An entry is
 `agreed` when one reading of its headword, part of speech and gloss is given by
-readers from two vendors, and no other reading is. Otherwise it is `disputed`,
-which includes two readers of one vendor agreeing against the rest. Both kinds
-carry every reader's variant under `variants`, `null` where a reader has none.
+readers from two vendors, no other reading is, and one of those readers did not
+mark it `uncertain`. Otherwise it is `disputed`, which includes two readers of
+one vendor agreeing against the rest. Both kinds carry every reader's variant
+under `variants`, `null` where a reader has none.
 
 Two readings are the same when they differ only in spacing, punctuation or
 zero-width joiners, or in encodings that print alike. For Gujarati text that
@@ -81,13 +87,18 @@ means two-part vowel signs and an apostrophe standing for the anusvara. The
 agreed text is that of the first such reader in `book.toml`, as read, in
 Unicode NFC.
 
-A page's `printed_page` is agreed the same way, `null` otherwise, with each
-reader's value under `printed_pages`.
+A page's `printed_page` is the one value that readers from two vendors give,
+`null` when there is none, with each reader's value under `printed_pages`. To
+settle a page number, edit `printed_page`.
 
-`merge` waits until every reader has read a leaf, and never rewrites a page. To
-settle a dispute, edit `pages/n0000.json`: add `headword`, `pos` and `gloss` to
-the entry and set its `status` to `agreed`. To merge a leaf again, delete its
-page.
+`merge` waits until every reader has read a leaf, and never rewrites a page. A
+reader that lists the leaf as `unreadable` is not waited for: its variant and
+its page number are `null` in the page. The readers left must still come from
+two vendors, or the leaf is not merged.
+
+To settle a dispute, edit `pages/n0000.json`: add `headword`, `pos` and `gloss`
+to the entry and set its `status` to `agreed`. To merge a leaf again, delete
+its page.
 
 ## Checking
 
@@ -97,6 +108,9 @@ exits 0 only when all are zero:
 
 - body leaves with no page
 - leaves where the readers found different numbers of entries
+- leaves a reader lists as `unreadable`, once for each such reader
+- printed page numbers no two vendors gave, or that run on from neither the
+  numbered page before nor the one after
 - part-of-speech marks outside `parts_of_speech`
 - agreed headwords out of order within a leaf
 - disputed entries
@@ -105,16 +119,25 @@ Order is by code point, ignoring case and anything after a colon. Gujarati
 anusvara sorts after the consonants and the under-dot is ignored. A real book
 may keep a different order in places, so read this count as a list to look at.
 
+A page number is read in the digits of any script, without the punctuation
+around it, and a page with no number, or one not in digits, is passed over. A
+change of numbering that lasts is not listed, and nor is anything in a book
+with fewer than three numbered pages. A number the book itself misprints is.
+
 ## Cost
 
 `read` needs an [OpenRouter](https://openrouter.ai) key in
 `OPENROUTER_API_KEY`. Give the key a spending limit. Each reading records its
 tokens and, in `cost_usd`, the charge OpenRouter reported, including earlier
-failed attempts on that page. Models and prices change what a page costs; read
-one leaf first and add up its `cost_usd` before reading a whole book.
+failed attempts on that page. A failed attempt adds only what OpenRouter
+reported for it, which may be nothing, so the key's usage on OpenRouter is the
+measure of what was spent. Models and prices change what a page costs; read one
+leaf first and add up its `cost_usd` before reading a whole book.
 
 A response that fails or is cut off is recorded with an `error` and read again
-the next time `read` runs.
+the next time `read` runs. When a provider's content filter stopped the
+response, the `error` gives the provider's reason; a leaf that stops a reader
+every time goes under that reader's `unreadable`.
 
 ## License
 

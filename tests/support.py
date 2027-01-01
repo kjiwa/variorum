@@ -29,8 +29,8 @@ ENTRIES = [
 ]
 
 
-def entry(headword: str, pos: str, gloss: str) -> dict:
-    return {"headword": headword, "pos": pos, "gloss": gloss, "uncertain": False}
+def entry(headword: str, pos: str, gloss: str, uncertain: bool = False) -> dict:
+    return {"headword": headword, "pos": pos, "gloss": gloss, "uncertain": uncertain}
 
 
 def page(entries=ENTRIES) -> str:
@@ -73,6 +73,12 @@ def edit_settings(root: Path, old: str, new: str) -> None:
 
 def drop_identifier(root: Path) -> None:
     edit_settings(root, 'identifier = "synthetic-book"\n', "")
+
+
+def mark_unreadable(root: Path, model: str) -> None:
+    """List leaf 1 as unreadable under the reader of this model."""
+    line = f'model = "openrouter:{model}"'
+    edit_settings(root, line, f"{line}\nunreadable = [1]")
 
 
 def assert_refuses_stale_readings(case, command):

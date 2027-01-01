@@ -6,6 +6,7 @@ from tests.support import (
     assert_refuses_stale_readings,
     copy_book,
     entry,
+    mark_unreadable,
     page,
     quietly,
     stub,
@@ -69,6 +70,20 @@ class Judge(unittest.TestCase):
         entries = column(self.A, self.A, self.B) | {"fourth": entry(*self.B)}
         self.assertEqual(judge(entries, vendors)["status"], "disputed")
 
+    def test_a_reading_needs_a_reader_who_is_certain_of_it(self):
+        unsure = (*self.A, True)
+        cases = (
+            ((unsure, unsure, self.B), "disputed"),
+            ((unsure, unsure, unsure), "disputed"),
+            ((unsure, self.A, self.B), "agreed"),
+            ((self.A, unsure, unsure), "agreed"),
+        )
+        for readings, status in cases:
+            with self.subTest(readings=readings):
+                found = judge(column(*readings), VENDORS)
+                self.assertEqual(found["status"], status)
+                self.assertEqual("gloss" in found, status == "agreed")
+
     def test_the_stored_text_is_as_read_in_nfc(self):
         word = ("\u0a96'\u0a9f", "n.", "cafe\u0301 \u0a96\u0ac7\u0abe")
         found = judge(column(word, word, word), VENDORS)
@@ -116,6 +131,36 @@ class Merge(unittest.TestCase):
         status, out = quietly(merge, self.book)
         self.assertEqual(status, 1)
         self.assertIn("no reading from third", out)
+        self.assertFalse(self.book.page(1).exists())
+
+    def test_proceeds_without_a_reader_that_cannot_read_the_leaf(self):
+        for leftover in (False, True):
+            with self.subTest(leftover=leftover):
+                root = copy_book(self, without=("pages",))
+                mark_unreadable(root, "beta/small")
+                self.book = book.load(root)
+                if not leftover:
+                    self.book.reading("third", 1).unlink()
+                status, _ = quietly(merge, self.book)
+                self.assertEqual(status, 0)
+                found = read_json(self.book.page(1))
+                self.assertEqual(found["printed_page"], "1")
+                self.assertEqual(
+                    found["printed_pages"], {"first": "1", "second": "1", "third": None}
+                )
+                for merged in found["entries"]:
+                    self.assertEqual(merged["status"], "agreed")
+                    self.assertEqual(list(merged["variants"]), list(VENDORS))
+                    self.assertIsNone(merged["variants"]["third"])
+
+    def test_waits_when_the_readers_left_are_of_one_vendor(self):
+        mark_unreadable(self.book.root, "alpha/large")
+        self.book = book.load(self.book.root)
+        status, out = quietly(merge, self.book)
+        self.assertEqual(status, 1)
+        self.assertIn(
+            "leaf 1: not merged, the readers that can read it are not of two vendors\n", out
+        )
         self.assertFalse(self.book.page(1).exists())
 
     def test_the_page_carries_each_readers_variant(self):
