@@ -130,6 +130,14 @@ class PageNumbers(unittest.TestCase):
         self.assertEqual(status, 1)
         self.assertIn("printed page numbers in doubt: leaf 2: none agreed\n", out)
 
+    def test_punctuation_around_a_number_is_not_part_of_it(self):
+        self.assertEqual(self.doubted("(5)", "6", "- 7 -", "8."), [])
+        self.assertEqual(self.doubted("(5)", "(16)", "(7)", "(8)"), [2])
+
+    def test_two_numbers_alone_are_not_compared(self):
+        self.assertEqual(self.doubted("5", "16"), [])
+        self.assertEqual(self.doubted("5", "", "16"), [])
+
     def test_a_page_with_no_number_or_none_in_digits_is_passed_over(self):
         self.assertEqual(self.doubted("5", "", "7", "xii", "9"), [])
         self.assertEqual(self.doubted("5", "", "17", "xii", "9", "10"), [3])

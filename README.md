@@ -119,9 +119,10 @@ Order is by code point, ignoring case and anything after a colon. Gujarati
 anusvara sorts after the consonants and the under-dot is ignored. A real book
 may keep a different order in places, so read this count as a list to look at.
 
-A page number is read in the digits of any script, and a page with no number,
-or one not in digits, is passed over. A change of numbering that lasts is not
-listed. A number the book itself misprints is.
+A page number is read in the digits of any script, without the punctuation
+around it, and a page with no number, or one not in digits, is passed over. A
+change of numbering that lasts is not listed, and nor is anything in a book
+with fewer than three numbered pages. A number the book itself misprints is.
 
 ## Cost
 

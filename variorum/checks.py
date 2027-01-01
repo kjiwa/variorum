@@ -1,7 +1,7 @@
 """check: what in the book still needs a person."""
 
 from variorum.book import Book, BookError, read_json
-from variorum.collate import FIELDS, canonical
+from variorum.collate import FIELDS, canonical, compare_key
 from variorum.reading import succeeded
 
 # Gujarati order puts anusvara after the consonants and ignores the under-dot.
@@ -81,20 +81,18 @@ def _unreadable_failures(book: Book) -> list[tuple[str, int, str]]:
 def _offset(leaf: int, printed: object) -> int | None:
     """How far the printed number runs ahead of the leaf, or None when it is not a number."""
     try:
-        return int(printed) - leaf
-    except (TypeError, ValueError):
+        return int(compare_key(str(printed))) - leaf
+    except ValueError:
         return None
 
 
-def _neighbours(index: int, count: int) -> list[int]:
+def _neighbours(index: int, count: int) -> tuple[int, int]:
     """The numbered leaves on either side; at an end of the book, the two on the one side."""
     if index == 0:
-        near = (1, 2)
-    elif index == count - 1:
-        near = (index - 2, index - 1)
-    else:
-        near = (index - 1, index + 1)
-    return [other for other in near if 0 <= other < count and other != index]
+        return 1, 2
+    if index == count - 1:
+        return index - 2, index - 1
+    return index - 1, index + 1
 
 
 def _number_failures(book: Book) -> list[tuple[str, int, str]]:
@@ -104,10 +102,13 @@ def _number_failures(book: Book) -> list[tuple[str, int, str]]:
     numbered = [
         (leaf, offset) for leaf in leaves if (offset := _offset(leaf, printed[leaf])) is not None
     ]
+    # Two numbers that differ do not say which of them is wrong.
+    if len(numbered) < 3:
+        return failures
     for index, (leaf, offset) in enumerate(numbered):
         near = [numbered[other][1] for other in _neighbours(index, len(numbered))]
         # A lasting change of numbering shares its offset with a neighbour; a misread does not.
-        if near and offset not in near:
+        if offset not in near:
             failures.append((NUMBERS, leaf, f": {printed[leaf]}"))
     return failures
 
