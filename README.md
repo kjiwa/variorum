@@ -82,7 +82,8 @@ agreed text is that of the first such reader in `book.toml`, as read, in
 Unicode NFC.
 
 A page's `printed_page` is agreed the same way, `null` otherwise, with each
-reader's value under `printed_pages`.
+reader's value under `printed_pages`. To settle a page number, edit
+`printed_page`.
 
 `merge` waits until every reader has read a leaf, and never rewrites a page. To
 settle a dispute, edit `pages/n0000.json`: add `headword`, `pos` and `gloss` to
@@ -97,6 +98,8 @@ exits 0 only when all are zero:
 
 - body leaves with no page
 - leaves where the readers found different numbers of entries
+- printed page numbers no two vendors gave, or that run on from neither the
+  numbered page before nor the one after
 - part-of-speech marks outside `parts_of_speech`
 - agreed headwords out of order within a leaf
 - disputed entries
@@ -104,6 +107,10 @@ exits 0 only when all are zero:
 Order is by code point, ignoring case and anything after a colon. Gujarati
 anusvara sorts after the consonants and the under-dot is ignored. A real book
 may keep a different order in places, so read this count as a list to look at.
+
+A page number is read in the digits of any script, and a page with no number,
+or one not in digits, is passed over. A change of numbering that lasts is not
+listed. A number the book itself misprints is.
 
 ## Cost
 

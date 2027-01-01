@@ -1,7 +1,8 @@
+import re
 import unittest
 from pathlib import Path
 
-from tests.support import BOOK, copy_book, drop_identifier, quietly
+from tests.support import BOOK, copy_book, drop_identifier, edit_settings, quietly
 from variorum import book
 from variorum.book import read_json, write_json
 from variorum.checks import check, known_mark, order_key
@@ -26,7 +27,7 @@ class Check(unittest.TestCase):
 
     def test_the_clean_book_passes(self):
         status, out = quietly(check, book.load(BOOK))
-        self.assertEqual((status, out.count(": 0")), (0, 5))
+        self.assertEqual((status, out.count(": 0")), (0, 6))
 
     def test_the_disputed_copy_fails(self):
         status, out = quietly(check, book.load(DISPUTED))
@@ -64,6 +65,58 @@ class Check(unittest.TestCase):
             self.edit(self.book.page(1), lambda entries, c=change: entries[0].update(c))
             with self.assertRaisesRegex(book.BookError, "entry 1"):
                 quietly(check, self.book)
+
+
+class PageNumbers(unittest.TestCase):
+    def numbered(self, *printed):
+        """The book widened to one leaf per value, each page a copy of the first."""
+        root = copy_book(self)
+        edit_settings(root, "body_leaves = [1, 1]", f"body_leaves = [1, {len(printed)}]")
+        wide = book.load(root)
+        first = read_json(wide.page(1))
+        for leaf, value in enumerate(printed, 1):
+            write_json(wide.page(leaf), first | {"leaf": leaf, "printed_page": value})
+        return wide
+
+    def doubted(self, *printed):
+        _, out = quietly(check, self.numbered(*printed))
+        listed = re.findall(r"^printed page numbers in doubt: leaf (\d+)", out, re.M)
+        return [int(leaf) for leaf in listed]
+
+    def test_numbers_in_sequence_pass(self):
+        status, out = quietly(check, self.numbered("5", "6", "7", "8"))
+        self.assertEqual(status, 0)
+        self.assertIn("printed page numbers in doubt: 0", out)
+
+    def test_one_misread_is_listed_once(self):
+        cases = (
+            (("5", "6", "17", "8", "9"), [3]),
+            (("15", "6", "7", "8"), [1]),
+            (("5", "16", "7", "8"), [2]),
+            (("5", "6", "17", "8"), [3]),
+            (("5", "6", "7", "18"), [4]),
+        )
+        for printed, leaves in cases:
+            with self.subTest(printed=printed):
+                self.assertEqual(self.doubted(*printed), leaves)
+
+    def test_a_misread_is_printed_as_read(self):
+        status, out = quietly(check, self.numbered("૩", "૪", "૧૫", "૬", "૭"))
+        self.assertEqual(status, 1)
+        self.assertIn("printed page numbers in doubt: 1", out)
+        self.assertIn("printed page numbers in doubt: leaf 3: ૧૫\n", out)
+
+    def test_a_lasting_change_of_numbering_passes(self):
+        self.assertEqual(self.doubted("5", "6", "7", "18", "19", "20"), [])
+
+    def test_a_number_no_two_vendors_gave_is_listed(self):
+        status, out = quietly(check, self.numbered("5", None, "7"))
+        self.assertEqual(status, 1)
+        self.assertIn("printed page numbers in doubt: leaf 2: none agreed\n", out)
+
+    def test_a_page_with_no_number_or_none_in_digits_is_passed_over(self):
+        self.assertEqual(self.doubted("5", "", "7", "xii", "9"), [])
+        self.assertEqual(self.doubted("5", "", "17", "xii", "9", "10"), [3])
 
 
 class Marks(unittest.TestCase):

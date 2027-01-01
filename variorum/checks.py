@@ -8,6 +8,7 @@ from variorum.reading import succeeded
 ORDER = str.maketrans({"\u0a82": "\u0aba", "\u0abc": None})
 MISSING = "missing pages"
 COUNTS = "differing entry counts"
+NUMBERS = "printed page numbers in doubt"
 MARKS = "part-of-speech marks outside the set"
 INVERSIONS = "order inversions"
 DISPUTED = "disputed entries"
@@ -68,13 +69,47 @@ def _count_failures(book: Book, leaf: int) -> list[tuple[str, int, str]]:
     return [(COUNTS, leaf, ": " + ", ".join(f"{name} {n}" for name, n in counts.items()))]
 
 
+def _offset(leaf: int, printed: object) -> int | None:
+    """How far the printed number runs ahead of the leaf, or None when it is not a number."""
+    try:
+        return int(printed) - leaf
+    except (TypeError, ValueError):
+        return None
+
+
+def _neighbours(index: int, count: int) -> list[int]:
+    """The numbered leaves on either side; at an end of the book, the two on the one side."""
+    if index == 0:
+        near = (1, 2)
+    elif index == count - 1:
+        near = (index - 2, index - 1)
+    else:
+        near = (index - 1, index + 1)
+    return [other for other in near if 0 <= other < count and other != index]
+
+
+def _number_failures(book: Book) -> list[tuple[str, int, str]]:
+    leaves = [leaf for leaf in book.leaves if book.page(leaf).exists()]
+    printed = {leaf: read_json(book.page(leaf)).get("printed_page") for leaf in leaves}
+    failures = [(NUMBERS, leaf, ": none agreed") for leaf in leaves if printed[leaf] is None]
+    numbered = [
+        (leaf, offset) for leaf in leaves if (offset := _offset(leaf, printed[leaf])) is not None
+    ]
+    for index, (leaf, offset) in enumerate(numbered):
+        near = [numbered[other][1] for other in _neighbours(index, len(numbered))]
+        # A lasting change of numbering shares its offset with a neighbour; a misread does not.
+        if near and offset not in near:
+            failures.append((NUMBERS, leaf, f": {printed[leaf]}"))
+    return failures
+
+
 def check(book: Book) -> int:
     failures = [
         failure
         for leaf in book.leaves
         for failure in _page_failures(book, leaf) + _count_failures(book, leaf)
-    ]
-    kinds = (MISSING, COUNTS, MARKS, INVERSIONS, DISPUTED)
+    ] + _number_failures(book)
+    kinds = (MISSING, COUNTS, NUMBERS, MARKS, INVERSIONS, DISPUTED)
     for kind in kinds:
         print(f"{kind}: {sum(found == kind for found, _, _ in failures)}")
     for kind, leaf, detail in sorted(failures, key=lambda f: (kinds.index(f[0]), f[1])):
