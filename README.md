@@ -128,8 +128,10 @@ listed. A number the book itself misprints is.
 `read` needs an [OpenRouter](https://openrouter.ai) key in
 `OPENROUTER_API_KEY`. Give the key a spending limit. Each reading records its
 tokens and, in `cost_usd`, the charge OpenRouter reported, including earlier
-failed attempts on that page. Models and prices change what a page costs; read
-one leaf first and add up its `cost_usd` before reading a whole book.
+failed attempts on that page. A failed attempt adds only what OpenRouter
+reported for it, which may be nothing, so the key's usage on OpenRouter is the
+measure of what was spent. Models and prices change what a page costs; read one
+leaf first and add up its `cost_usd` before reading a whole book.
 
 A response that fails or is cut off is recorded with an `error` and read again
 the next time `read` runs. When a provider's content filter stopped the
