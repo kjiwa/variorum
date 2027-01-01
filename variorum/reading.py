@@ -6,6 +6,8 @@ from collections.abc import Callable
 import pydantic_ai
 from pydantic import BaseModel, ConfigDict
 from pydantic_ai import Agent, BinaryContent, NativeOutput
+from pydantic_ai.capabilities import RaiseContentFilterError
+from pydantic_ai.exceptions import ContentFilterError
 from pydantic_ai.models import Model
 from pydantic_ai.models.openrouter import OpenRouterModel
 from pydantic_ai.providers.openrouter import OpenRouterProvider
@@ -88,6 +90,8 @@ def _agent(model: Model, reader: Reader) -> Agent:
         output_type=NativeOutput(Page, name="page"),
         instructions=SYSTEM,
         model_settings=settings,
+        # Text that a provider's content filter cut short is otherwise taken as the answer.
+        capabilities=[RaiseContentFilterError()],
         # A retry is another charge; a rerun of the command is the retry.
         retries=0,
     )
@@ -111,6 +115,9 @@ async def _read_page(book: Book, reader: Reader, agent: Agent, prompt: str, leaf
     try:
         page = await _transcribe(agent, prompt, book.image(leaf).read_bytes(), usage)
         record |= page.model_dump()
+    except ContentFilterError as error:
+        # As a string this error carries the whole response; its message is the provider's reason.
+        record["error"] = f"{type(error).__name__}: {error.message}"
     except Exception as error:  # whatever failed is recorded so that a rerun retries the page
         record["error"] = f"{type(error).__name__}: {error}"
     record["input_tokens"] = usage.input_tokens

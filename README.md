@@ -94,10 +94,11 @@ settle a page number, edit `printed_page`.
 `merge` waits until every reader has read a leaf, and never rewrites a page. A
 reader that lists the leaf as `unreadable` is not waited for: its variant and
 its page number are `null` in the page. The readers left must still come from
-two vendors, or the leaf is not merged. To
-settle a dispute, edit `pages/n0000.json`: add `headword`, `pos` and `gloss` to
-the entry and set its `status` to `agreed`. To merge a leaf again, delete its
-page.
+two vendors, or the leaf is not merged.
+
+To settle a dispute, edit `pages/n0000.json`: add `headword`, `pos` and `gloss`
+to the entry and set its `status` to `agreed`. To merge a leaf again, delete
+its page.
 
 ## Checking
 
@@ -131,7 +132,9 @@ failed attempts on that page. Models and prices change what a page costs; read
 one leaf first and add up its `cost_usd` before reading a whole book.
 
 A response that fails or is cut off is recorded with an `error` and read again
-the next time `read` runs.
+the next time `read` runs. When a provider's content filter stopped the
+response, the `error` gives the provider's reason; a leaf that stops a reader
+every time goes under that reader's `unreadable`.
 
 ## License
 

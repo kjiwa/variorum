@@ -47,6 +47,30 @@ TWO_COLUMN_PROMPT = (
 )
 
 
+def filtered(text: str) -> dict:
+    """OpenRouter's response when the provider's content filter stops a model part-way."""
+    choice = {
+        "index": 0,
+        "finish_reason": "content_filter",
+        "native_finish_reason": "SAFETY",
+        "message": {"role": "assistant", "content": text},
+        "error": {
+            "code": 403,
+            "message": "SAFETY",
+            "metadata": {"error_type": "content_policy_violation"},
+        },
+    }
+    return {
+        "id": "gen-1",
+        "object": "chat.completion",
+        "created": 1,
+        "model": "beta/large",
+        "provider": "Beta",
+        "choices": [choice],
+        "usage": {"prompt_tokens": 0, "completion_tokens": 0, "total_tokens": 0, "cost": 0},
+    }
+
+
 class Read(unittest.TestCase):
     def setUp(self):
         self.book = book.load(copy_book(self, without=("readings", "pages")))
@@ -112,6 +136,23 @@ class Read(unittest.TestCase):
         assert_refuses_stale_readings(self, lambda b: read(b, stub(page(), calls=calls)))
         self.assertEqual(calls, [])
 
+    def read_from_openrouter(self, respond):
+        """read() through the OpenRouter model, over a transport that answers with respond."""
+        client = httpx2.AsyncClient(transport=httpx2.MockTransport(respond))
+        root = copy_book(self, without=("readings", "pages"))
+        toml = root / "book.toml"
+        text = toml.read_text()
+        for stub_name, real_name in REAL_MODELS.items():
+            text = text.replace(stub_name, real_name)
+        toml.write_text(text)
+        self.book = book.load(root)
+        with (
+            mock.patch.dict(os.environ, OPENROUTER_API_KEY="k"),
+            mock.patch.object(models, "ALLOW_MODEL_REQUESTS", True),
+        ):
+            make = functools.partial(openrouter_model, http_client=client)
+            return quietly(read, self.book, make)
+
     def test_a_failed_request_is_sent_once(self):
         for status in (429, 500):
             with self.subTest(status=status):
@@ -121,21 +162,21 @@ class Read(unittest.TestCase):
                     sent.append(request)
                     return httpx2.Response(status, json={}, headers={"retry-after": "0"})
 
-                client = httpx2.AsyncClient(transport=httpx2.MockTransport(respond))
-                root = copy_book(self, without=("readings", "pages"))
-                toml = root / "book.toml"
-                text = toml.read_text()
-                for stub_name, real_name in REAL_MODELS.items():
-                    text = text.replace(stub_name, real_name)
-                toml.write_text(text)
-                self.book = book.load(root)
-                with (
-                    mock.patch.dict(os.environ, OPENROUTER_API_KEY="k"),
-                    mock.patch.object(models, "ALLOW_MODEL_REQUESTS", True),
-                ):
-                    make = functools.partial(openrouter_model, http_client=client)
-                    status_code, _ = quietly(read, self.book, make)
+                status_code, _ = self.read_from_openrouter(respond)
                 self.assertEqual((status_code, len(sent)), (1, 3))
+
+    def test_a_content_filter_stop_is_named_and_is_never_a_reading(self):
+        for text in (page()[:60], page()):
+            with self.subTest(length=len(text)):
+                status, _ = self.read_from_openrouter(
+                    lambda request, text=text: httpx2.Response(200, json=filtered(text))
+                )
+                self.assertEqual(status, 1)
+                for record in self.records():
+                    self.assertNotIn("entries", record)
+                    self.assertIn("SAFETY", record["error"])
+                    self.assertNotIn("blen", record["error"])
+                    self.assertNotIn("\n", record["error"])
 
     def test_a_missing_image_is_a_failure(self):
         self.book.image(1).unlink()
