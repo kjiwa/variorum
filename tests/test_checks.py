@@ -5,7 +5,7 @@ from pathlib import Path
 from tests.support import (
     BOOK,
     copy_book,
-    drop_archive_org,
+    drop_source,
     edit_settings,
     mark_unreadable,
     quietly,
@@ -45,8 +45,8 @@ class Check(unittest.TestCase):
         self.book.page(1).unlink()
         self.assert_fails("missing pages: 1")
 
-    def test_a_case_without_an_archive_org_item_names_the_image(self):
-        drop_archive_org(self.book.root)
+    def test_a_case_without_a_source_names_the_image(self):
+        drop_source(self.book.root)
         self.book = book.load(self.book.root)
         self.book.page(1).unlink()
         status, out = quietly(check, self.book)

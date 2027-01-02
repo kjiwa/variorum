@@ -1,6 +1,6 @@
 import unittest
 
-from tests.support import BOOK, copy_book, edit_settings, mark_unreadable
+from tests.support import BOOK, SOURCE, copy_book, edit_settings, mark_unreadable
 from variorum import book
 
 
@@ -54,11 +54,31 @@ class Load(unittest.TestCase):
             with self.subTest(leaves=leaves):
                 self.assert_refused(model, f"{model}\nunreadable = {leaves}", "third: unreadable")
 
+    def test_refuses_a_source_that_is_not_a_web_address(self):
+        values = (
+            "5",
+            '""',
+            '" "',
+            '"synthetic-book"',
+            '"archive.org/details/synthetic-book"',
+            '"ftp://archive.org/details/synthetic-book"',
+            '"https://"',
+            '"https:///details/synthetic-book"',
+            '"https://[archive.org"',
+        )
+        for value in values:
+            with self.subTest(value=value):
+                self.assert_refused(f'"{SOURCE}"', value, "book.toml")
+
+    def test_takes_a_source_on_any_host(self):
+        for source in ("http://example.org/scan", "https://example.org"):
+            with self.subTest(source=source):
+                root = copy_book(self)
+                edit_settings(root, SOURCE, source)
+                self.assertEqual(book.load(root).source, source)
+
     def test_refuses_a_value_of_the_wrong_type(self):
         cases = (
-            ('archive_org = "synthetic-book"', "archive_org = 5", "archive_org must be"),
-            ('archive_org = "synthetic-book"', 'archive_org = ""', "archive_org must be"),
-            ('archive_org = "synthetic-book"', 'archive_org = " "', "archive_org must be"),
             ("body_leaves = [1, 1]", "body_leaves = 13", "body_leaves"),
             ("body_leaves = [1, 1]", "body_leaves = [true, 1]", "body_leaves"),
             ('notes = "', 'notes = 5 # "', "notes"),

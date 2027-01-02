@@ -1,5 +1,5 @@
 # A made-up book: the page image is drawn, and no word in it is real.
-archive_org = "synthetic-book"
+source = "https://archive.org/details/synthetic-book"
 body_leaves = [1, 1]
 headword_language = "Exemplish"
 gloss_language = "Sample"

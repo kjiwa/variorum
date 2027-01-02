@@ -2,17 +2,31 @@
 
 import http.client
 import urllib.request
-from urllib.parse import quote
+from urllib.parse import quote, urlsplit
 
 from variorum.book import Book, BookError, is_jpeg, write_bytes
 
+HOSTS = ("archive.org", "www.archive.org")
 URL = "https://archive.org/download/{}/page/n{}.jpg"
 
 
-def page_link(book: Book, leaf: int) -> str | None:
-    if book.archive_org is None:
+def _item(source: str | None) -> str | None:
+    """The archive.org item a source names, or None when it names none."""
+    if source is None:
         return None
-    return f"https://archive.org/details/{book.archive_org}/page/n{leaf}"
+    parts = urlsplit(source)
+    # A copied link often goes on past the item, to a page and a view.
+    segments = [*parts.path.split("/"), "", ""]
+    if parts.hostname not in HOSTS or segments[1] != "details":
+        return None
+    return segments[2] or None
+
+
+def page_link(book: Book, leaf: int) -> str | None:
+    item = _item(book.source)
+    if item is None:
+        return None
+    return f"https://archive.org/details/{item}/page/n{leaf}"
 
 
 def _download(url: str) -> bytes:
@@ -25,9 +39,15 @@ def _download(url: str) -> bytes:
 
 
 def fetch(book: Book) -> int:
-    if book.archive_org is None:
+    item = _item(book.source)
+    if item is None:
+        found = (
+            "there is no source"
+            if book.source is None
+            else f"source {book.source!r} is not an archive.org item"
+        )
         raise BookError(
-            f"{book.root}: book.toml has no archive_org item to download; "
+            f"{book.root / 'book.toml'}: {found} to download from; "
             "put the page images in images/ as n0000.jpg files"
         )
     failed = 0
@@ -37,7 +57,7 @@ def fetch(book: Book) -> int:
             print(f"leaf {leaf}: skipped, image exists")
             continue
         try:
-            write_bytes(target, _download(URL.format(quote(book.archive_org), leaf)))
+            write_bytes(target, _download(URL.format(quote(item), leaf)))
         except (OSError, ValueError, http.client.HTTPException) as error:
             failed += 1
             print(f"leaf {leaf}: failed: {error}")

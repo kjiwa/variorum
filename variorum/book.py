@@ -5,12 +5,13 @@ import re
 import tomllib
 from dataclasses import dataclass
 from pathlib import Path
+from urllib.parse import urlsplit
 
 PROVIDER = "openrouter:"
 LANGUAGE_KEYS = ("headword_language", "gloss_language")
 TEXT_KEYS = (*LANGUAGE_KEYS, "notes")
 KEYS = {*LANGUAGE_KEYS, "body_leaves", "parts_of_speech", "readers"}
-OPTIONAL_KEYS = {"archive_org", "notes"}
+OPTIONAL_KEYS = {"notes", "source"}
 
 
 class BookError(Exception):
@@ -32,7 +33,7 @@ class Reader:
 @dataclass(frozen=True)
 class Book:
     root: Path
-    archive_org: str | None
+    source: str | None
     headword_language: str
     gloss_language: str
     notes: str
@@ -124,10 +125,17 @@ def _strings(key: str, value: object) -> tuple[str, ...]:
     return tuple(value)
 
 
-def _archive_org(value: object) -> str | None:
+def _is_web_address(value: object) -> bool:
+    if not isinstance(value, str):
+        return False
+    parts = urlsplit(value)
+    return parts.scheme in ("http", "https") and parts.hostname is not None
+
+
+def _source(value: object) -> str | None:
     _require(
-        value is None or _is_filled(value),
-        f"archive_org must be an archive.org item, or left out, not {value!r}",
+        value is None or _is_web_address(value),
+        f"source must be an http or https address, or left out, not {value!r}",
     )
     return value
 
@@ -144,7 +152,7 @@ def _book(root: Path, settings: dict) -> Book:
         _require(_is_filled(settings[key]), f"{key} must not be blank")
     found = Book(
         root=root,
-        archive_org=_archive_org(settings.get("archive_org")),
+        source=_source(settings.get("source")),
         leaves=_leaves(settings["body_leaves"]),
         parts_of_speech=_strings("parts_of_speech", settings["parts_of_speech"]),
         readers=_readers(settings["readers"]),

@@ -21,7 +21,7 @@ def _read(loaded: book.Book) -> int:
 
 
 COMMANDS = {
-    "fetch": (fetch, "download the page image of each body leaf from archive.org"),
+    "fetch": (fetch, "download the page image of each body leaf, when source is on archive.org"),
     "read": (_read, "have each reader transcribe each page image (needs OPENROUTER_API_KEY)"),
     "merge": (merge, "write each page, every entry marked agreed or disputed"),
     "check": (check, "count what still needs a person; exit 1 if anything does"),

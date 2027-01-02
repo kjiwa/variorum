@@ -71,8 +71,11 @@ def edit_settings(root: Path, old: str, new: str) -> None:
     path.write_text(text.replace(old, new))
 
 
-def drop_archive_org(root: Path) -> None:
-    edit_settings(root, 'archive_org = "synthetic-book"\n', "")
+SOURCE = "https://archive.org/details/synthetic-book"
+
+
+def drop_source(root: Path) -> None:
+    edit_settings(root, f'source = "{SOURCE}"\n', "")
 
 
 def mark_unreadable(root: Path, model: str) -> None:

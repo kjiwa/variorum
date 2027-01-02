@@ -7,7 +7,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from tests.support import BOOK, copy_book, drop_archive_org, quietly
+from tests.support import BOOK, copy_book, drop_source, quietly
 from variorum.cli import main
 
 # A fresh interpreter, because tests.support imports the model library itself.
@@ -29,9 +29,9 @@ class Cli(unittest.TestCase):
             status, out = quietly(main, ["check"])
         self.assertEqual((status, out), quietly(main, ["check", str(BOOK)]))
 
-    def test_fetch_exits_two_without_an_archive_org_item(self):
+    def test_fetch_exits_two_without_a_source(self):
         root = copy_book(self)
-        drop_archive_org(root)
+        drop_source(root)
         err = io.StringIO()
         with contextlib.redirect_stderr(err):
             self.assertEqual(main(["fetch", str(root)]), 2)
