@@ -8,9 +8,9 @@ from pathlib import Path
 
 PROVIDER = "openrouter:"
 LANGUAGE_KEYS = ("headword_language", "gloss_language")
-TEXT_KEYS = (*LANGUAGE_KEYS, "script", "notes")
-KEYS = {*LANGUAGE_KEYS, "script", "body_leaves", "parts_of_speech", "readers"}
-OPTIONAL_KEYS = {"archive_org", "columns", "notes"}
+TEXT_KEYS = (*LANGUAGE_KEYS, "notes")
+KEYS = {*LANGUAGE_KEYS, "body_leaves", "parts_of_speech", "readers"}
+OPTIONAL_KEYS = {"archive_org", "notes"}
 
 
 class BookError(Exception):
@@ -35,12 +35,10 @@ class Book:
     archive_org: str | None
     headword_language: str
     gloss_language: str
-    script: str
     notes: str
     leaves: range
     parts_of_speech: tuple[str, ...]
     readers: tuple[Reader, ...]
-    columns: int
 
     def image(self, leaf: int) -> Path:
         return self.root / "images" / f"n{leaf:04d}.jpg"
@@ -134,11 +132,6 @@ def _archive_org(value: object) -> str | None:
     return value
 
 
-def _columns(value: object) -> int:
-    _require(type(value) is int and value in (1, 2), f"columns must be 1 or 2, not {value!r}")
-    return value
-
-
 def _book(root: Path, settings: dict) -> Book:
     missing = ", ".join(sorted(KEYS - settings.keys()))
     _require(not missing, f"missing {missing}")
@@ -152,7 +145,6 @@ def _book(root: Path, settings: dict) -> Book:
     found = Book(
         root=root,
         archive_org=_archive_org(settings.get("archive_org")),
-        columns=_columns(settings.get("columns", 2)),
         leaves=_leaves(settings["body_leaves"]),
         parts_of_speech=_strings("parts_of_speech", settings["parts_of_speech"]),
         readers=_readers(settings["readers"]),

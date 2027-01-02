@@ -3,7 +3,6 @@ archive_org = "synthetic-book"
 body_leaves = [1, 1]
 headword_language = "Exemplish"
 gloss_language = "Sample"
-script = "Latin"
 parts_of_speech = ["n.", "v.", "adj."]
 notes = "A headword is printed before its part of speech."
 

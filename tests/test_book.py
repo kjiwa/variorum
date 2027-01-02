@@ -35,18 +35,10 @@ class Load(unittest.TestCase):
             with self.subTest(key=message, new=new):
                 self.assert_refused(old, new, message)
 
-    def test_columns_are_two_unless_set(self):
-        self.assertEqual(book.load(BOOK).columns, 2)
-        for columns in (1, 2):
-            with self.subTest(columns=columns):
-                root = copy_book(self)
-                edit_settings(root, "notes =", f"columns = {columns}\nnotes =")
-                self.assertEqual(book.load(root).columns, columns)
-
-    def test_refuses_columns_other_than_one_or_two(self):
-        for columns in ("0", "3", '"1"', "true", "1.0"):
-            with self.subTest(columns=columns):
-                self.assert_refused("notes =", f"columns = {columns}\nnotes =", "columns must be")
+    def test_refuses_the_keys_the_page_image_answers(self):
+        for key, value in (("script", '"Latin"'), ("columns", "1")):
+            with self.subTest(key=key):
+                self.assert_refused("notes =", f"{key} = {value}\nnotes =", f"unknown keys {key}")
 
     def test_a_reader_lists_the_leaves_it_cannot_read(self):
         self.assertEqual([r.unreadable for r in book.load(BOOK).readers], [(), (), ()])
@@ -101,7 +93,7 @@ class Load(unittest.TestCase):
                 self.assert_refused("[readers.first]", f"[readers.{name}]", "lowercase")
 
     def test_refuses_what_it_would_otherwise_ignore_or_get_wrong(self):
-        self.assert_refused("script", "scrpit", "missing script")
+        self.assert_refused("gloss_language", "gloss_langauge", "missing gloss_language")
         self.assert_refused("notes =", "extra = 1\nnotes =", "unknown keys extra")
         self.assert_refused('reasoning = "low"', 'effort = "low"', "unknown keys effort")
         self.assert_refused("openrouter:alpha/large", "alpha/large", "model must be")
