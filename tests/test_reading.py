@@ -28,9 +28,9 @@ REAL_MODELS = {
     "beta/small": "google/gemini-3.8-flash",
 }
 
-TWO_COLUMN_PROMPT = (
-    "This is one page of a Exemplish-Sample dictionary printed in Latin script, in two "
-    "columns. Read the left column from top to bottom, then the right column.\n\n"
+PROMPT = (
+    "This is one page of a Exemplish-Sample dictionary. If it is set in columns, read each "
+    "column from top to bottom, taking the columns in the order the script is read.\n\n"
     "Each entry is: a Exemplish headword in bold (it may be several words), then one or "
     "more part-of-speech abbreviations, then a Sample gloss that may wrap onto indented "
     "continuation lines. The book's part-of-speech abbreviations include: n., v., adj.\n\n"
@@ -192,23 +192,13 @@ class Read(unittest.TestCase):
             quietly(read, book.load(self.book.root), stub(page(), calls=calls))
         self.assertEqual(calls, [])
 
-    def test_two_columns_leave_the_prompt_as_it_was(self):
-        self.assertEqual(build_prompt(book.load(BOOK)), TWO_COLUMN_PROMPT)
-        edit_settings(self.book.root, "notes =", "columns = 2\nnotes =")
-        self.assertEqual(build_prompt(book.load(self.book.root)), TWO_COLUMN_PROMPT)
-
-    def test_one_column_is_said_to_be_one(self):
-        edit_settings(self.book.root, "notes =", "columns = 1\nnotes =")
-        prompt = build_prompt(book.load(self.book.root))
-        self.assertIn("script, in one column.\n\nEach entry is:", prompt)
-        self.assertNotIn("left column", prompt)
-        self.assertNotIn("right column", prompt)
+    def test_the_prompt_asks_for_reading_order(self):
+        self.assertEqual(build_prompt(book.load(BOOK)), PROMPT)
 
     def test_the_prompt_takes_the_book_from_its_settings(self):
         prompt = build_prompt(self.book)
         for text in (
             "Exemplish-Sample dictionary",
-            "Latin script",
             "n., v., adj.",
             self.book.notes,
         ):

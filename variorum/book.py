@@ -5,11 +5,14 @@ import re
 import tomllib
 from dataclasses import dataclass
 from pathlib import Path
+from urllib.parse import urlsplit
 
 PROVIDER = "openrouter:"
-TEXT_KEYS = ("headword_language", "gloss_language", "script", "notes")
-KEYS = {*TEXT_KEYS, "body_leaves", "parts_of_speech", "readers"}
-OPTIONAL_KEYS = {"archive_org", "columns"}
+LANGUAGE_KEYS = ("headword_language", "gloss_language")
+TEXT_KEYS = (*LANGUAGE_KEYS, "notes")
+KEYS = {*LANGUAGE_KEYS, "body_leaves", "parts_of_speech", "readers"}
+OPTIONAL_KEYS = {"notes", "source"}
+READER_KEYS = {"model", "reasoning", "unreadable"}
 
 
 class BookError(Exception):
@@ -31,15 +34,13 @@ class Reader:
 @dataclass(frozen=True)
 class Book:
     root: Path
-    archive_org: str | None
+    source: str | None
     headword_language: str
     gloss_language: str
-    script: str
     notes: str
     leaves: range
     parts_of_speech: tuple[str, ...]
     readers: tuple[Reader, ...]
-    columns: int
 
     def image(self, leaf: int) -> Path:
         return self.root / "images" / f"n{leaf:04d}.jpg"
@@ -67,7 +68,7 @@ def _reader(name: str, table: object) -> Reader:
         f"reader {name!r}: a name is lowercase letters, digits and -",
     )
     _require(isinstance(table, dict), f"reader {name}: must be a table, not {table!r}")
-    unknown = ", ".join(sorted(table.keys() - {"model", "reasoning", "unreadable"}))
+    unknown = ", ".join(sorted(table.keys() - READER_KEYS))
     _require(not unknown, f"reader {name}: unknown keys {unknown}")
     model = table.get("model", "")
     _require(
@@ -84,7 +85,7 @@ def _reader(name: str, table: object) -> Reader:
         isinstance(unreadable, list) and all(type(leaf) is int for leaf in unreadable),
         f"reader {name}: unreadable must be a list of leaves, not {unreadable!r}",
     )
-    return Reader(name, model, reasoning, tuple(unreadable))
+    return Reader(name, model, reasoning, tuple(dict.fromkeys(unreadable)))
 
 
 def _readers(value: object) -> tuple[Reader, ...]:
@@ -113,24 +114,30 @@ def _require_body_leaves(readers: tuple[Reader, ...], leaves: range) -> None:
         _require(not outside, f"reader {reader.name}: unreadable {outside} outside body_leaves")
 
 
+def _is_filled(value: object) -> bool:
+    return isinstance(value, str) and value.strip() != ""
+
+
 def _strings(key: str, value: object) -> tuple[str, ...]:
     _require(
-        isinstance(value, list) and all(isinstance(item, str) for item in value),
-        f"{key} must be a list of strings, not {value!r}",
+        isinstance(value, list) and value and all(_is_filled(item) for item in value),
+        f"{key} must be a list of one or more strings, none blank, not {value!r}",
     )
     return tuple(value)
 
 
-def _archive_org(value: object) -> str | None:
+def _is_web_address(value: object) -> bool:
+    if not isinstance(value, str) or any(char.isspace() for char in value):
+        return False
+    parts = urlsplit(value)
+    return parts.scheme in ("http", "https") and parts.hostname is not None
+
+
+def _source(value: object) -> str | None:
     _require(
-        value is None or (isinstance(value, str) and value.strip() != ""),
-        f"archive_org must be an archive.org item, or left out, not {value!r}",
+        value is None or _is_web_address(value),
+        f"source must be an http or https address, or left out, not {value!r}",
     )
-    return value
-
-
-def _columns(value: object) -> int:
-    _require(type(value) is int and value in (1, 2), f"columns must be 1 or 2, not {value!r}")
     return value
 
 
@@ -139,12 +146,14 @@ def _book(root: Path, settings: dict) -> Book:
     _require(not missing, f"missing {missing}")
     unknown = ", ".join(sorted(settings.keys() - KEYS - OPTIONAL_KEYS))
     _require(not unknown, f"unknown keys {unknown}")
+    settings = {"notes": "", **settings}
     for key in TEXT_KEYS:
         _require(isinstance(settings[key], str), f"{key} must be a string, not {settings[key]!r}")
+    for key in LANGUAGE_KEYS:
+        _require(_is_filled(settings[key]), f"{key} must not be blank")
     found = Book(
         root=root,
-        archive_org=_archive_org(settings.get("archive_org")),
-        columns=_columns(settings.get("columns", 2)),
+        source=_source(settings.get("source")),
         leaves=_leaves(settings["body_leaves"]),
         parts_of_speech=_strings("parts_of_speech", settings["parts_of_speech"]),
         readers=_readers(settings["readers"]),

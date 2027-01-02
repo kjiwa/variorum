@@ -5,7 +5,7 @@ from pathlib import Path
 from tests.support import (
     BOOK,
     copy_book,
-    drop_archive_org,
+    drop_source,
     edit_settings,
     mark_unreadable,
     quietly,
@@ -45,8 +45,8 @@ class Check(unittest.TestCase):
         self.book.page(1).unlink()
         self.assert_fails("missing pages: 1")
 
-    def test_a_case_without_an_archive_org_item_names_the_image(self):
-        drop_archive_org(self.book.root)
+    def test_a_case_without_a_source_names_the_image(self):
+        drop_source(self.book.root)
         self.book = book.load(self.book.root)
         self.book.page(1).unlink()
         status, out = quietly(check, self.book)
@@ -66,6 +66,12 @@ class Check(unittest.TestCase):
         _, out = quietly(check, self.book)
         self.assertIn("leaves a reader cannot read: leaf 1: third\n", out)
         self.assertIn("differing entry counts: 0", out)
+
+    def test_a_leaf_listed_twice_counts_once(self):
+        mark_unreadable(self.book.root, "beta/small")
+        edit_settings(self.book.root, "unreadable = [1]", "unreadable = [1, 1]")
+        self.book = book.load(self.book.root)
+        self.assert_fails("leaves a reader cannot read: 1")
 
     def test_part_of_speech_outside_the_set(self):
         self.edit(self.book.page(1), lambda entries: entries[0].update(pos="adv."))

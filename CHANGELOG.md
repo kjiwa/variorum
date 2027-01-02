@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.5.0
+
+Added: the book directory may be left out of a command, and is then the current one. `notes` may be
+left out of `book.toml`.
+
+Changed: the `book.toml` key `archive_org` is now `source`, the web address of the scan, and the old
+name is refused; replace `archive_org = "<item>"` with
+`source = "https://archive.org/details/<item>"`. The keys `script` and `columns` are refused; delete
+them. The prompt now asks the readers to take columns in reading order. A blank language or
+part-of-speech mark, an empty `parts_of_speech` and an address with a space in it are refused.
+
+Fixed: `check` counts a leaf listed twice under a reader's `unreadable` once.
+
 ## 0.4.0
 
 Changed: the `book.toml` key `identifier` is now `archive_org`, and the old name is refused. A

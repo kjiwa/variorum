@@ -36,13 +36,9 @@ EFFORTS = get_args(get_type_hints(OpenRouterReasoning)["effort"])
 
 SYSTEM = "You transcribe scanned pages of a printed dictionary exactly as printed."
 
-LAYOUTS = {
-    1: "in one column.",
-    2: "in two columns. Read the left column from top to bottom, then the right column.",
-}
-
 PROMPT = """\
-This is one page of a {headword}-{gloss} dictionary printed in {script} script, {layout}
+This is one page of a {headword}-{gloss} dictionary. If it is set in columns, read each column \
+from top to bottom, taking the columns in the order the script is read.
 
 Each entry is: a {headword} headword in bold (it may be several words), then one or more \
 part-of-speech abbreviations, then a {gloss} gloss that may wrap onto indented continuation lines. \
@@ -79,8 +75,6 @@ def build_prompt(book: Book) -> str:
     return PROMPT.format(
         headword=book.headword_language,
         gloss=book.gloss_language,
-        script=book.script,
-        layout=LAYOUTS[book.columns],
         parts=", ".join(book.parts_of_speech),
         notes=book.notes.strip(),
     ).strip()
