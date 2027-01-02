@@ -1,6 +1,6 @@
 import unittest
 
-from tests.support import BOOK, copy_book, drop_identifier, edit_settings, mark_unreadable
+from tests.support import BOOK, copy_book, edit_settings, mark_unreadable
 from variorum import book
 
 
@@ -16,13 +16,6 @@ class Load(unittest.TestCase):
         loaded = book.load(BOOK)
         self.assertEqual(loaded.leaves, range(1, 2))
         self.assertEqual([r.vendor for r in loaded.readers], ["alpha", "beta", "beta"])
-
-    def test_a_book_without_an_identifier_links_to_its_images(self):
-        root = copy_book(self)
-        drop_identifier(root)
-        loaded = book.load(root)
-        self.assertIsNone(loaded.identifier)
-        self.assertEqual(loaded.link(1), str(root / "images" / "n0001.jpg"))
 
     def test_columns_are_two_unless_set(self):
         self.assertEqual(book.load(BOOK).columns, 2)
@@ -53,16 +46,16 @@ class Load(unittest.TestCase):
 
     def test_refuses_a_value_of_the_wrong_type(self):
         cases = (
-            ('identifier = "synthetic-book"', "identifier = 5", "identifier must be"),
-            ('identifier = "synthetic-book"', 'identifier = ""', "identifier must be"),
-            ('identifier = "synthetic-book"', 'identifier = " "', "identifier must be"),
+            ('archive_org = "synthetic-book"', "archive_org = 5", "archive_org must be"),
+            ('archive_org = "synthetic-book"', 'archive_org = ""', "archive_org must be"),
+            ('archive_org = "synthetic-book"', 'archive_org = " "', "archive_org must be"),
             ("body_leaves = [1, 1]", "body_leaves = 13", "body_leaves"),
             ("body_leaves = [1, 1]", "body_leaves = [true, 1]", "body_leaves"),
             ('notes = "', 'notes = 5 # "', "notes"),
             ('parts_of_speech = ["n.", "v.", "adj."]', 'parts_of_speech = "n."', "parts_of_speech"),
             ('parts_of_speech = ["n.", "v.", "adj."]', "parts_of_speech = [1]", "parts_of_speech"),
             ('model = "openrouter:alpha/large"', "model = 5", "model"),
-            ('reasoning = "low"', 'reasoning = "hgih"', "reasoning"),
+            ('reasoning = "low"', "reasoning = 5", "reasoning must be a string"),
         )
         for old, new, message in cases:
             with self.subTest(new=new):

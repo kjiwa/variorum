@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.4.0
+
+Changed: the `book.toml` key `identifier` is now `archive_org`, and the old name is refused. A
+reader's `reasoning` is checked against the known efforts by `read`, the one command that uses it.
+`read` reports a missing image by its path for every book.
+
+Fixed: `fetch`, `merge` and `check` no longer load the model library, and start without it.
+
 ## 0.3.0
 
 Added: `check` lists printed page numbers that no two vendors gave or that run on from neither

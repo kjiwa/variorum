@@ -14,9 +14,10 @@ repository holds the tool and no book: no page image and no transcription.
 uvx variorum <command> <book directory>
 ```
 
-A book directory starts as `book.toml`, with the page images too when they are
-not on archive.org. Each command adds to it and skips what is already there, so
-a command that stopped is run again.
+A book directory starts as `book.toml` and `images/`, one JPEG per leaf, as
+`n0000.jpg`. For a book that is an archive.org item, `fetch` fills `images/`.
+Each command adds to the directory and skips what is already there, so a
+command that stopped is run again.
 
 | Command | Does | Writes |
 |---|---|---|
@@ -30,14 +31,13 @@ a command that stopped is run again.
 
 ## book.toml
 
-Every key is required except `identifier`, `columns` and a reader's
-`reasoning` and `unreadable`, and no other key is accepted. Leave out `identifier` for a book
-with no archive.org item: put the page images in `images/` yourself, one JPEG
-per leaf, as `n0000.jpg`. `fetch` has nothing to download for such a book and
-exits 2.
+Every key is required except `archive_org`, `columns` and a reader's
+`reasoning` and `unreadable`, and no other key is accepted. Leave out
+`archive_org` for a book that is not on archive.org, and put its page images in
+`images/` yourself. `fetch` has nothing to download for such a book and exits 2.
 
 ```toml
-identifier = "my-scanned-dictionary"   # archive.org item
+archive_org = "my-scanned-dictionary"  # the item fetch downloads
 columns = 2                            # 1 or 2 to a page; 2 if left out
 body_leaves = [13, 240]                # first and last leaf with entries
 headword_language = "Cornish"

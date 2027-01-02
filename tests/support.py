@@ -71,8 +71,8 @@ def edit_settings(root: Path, old: str, new: str) -> None:
     path.write_text(text.replace(old, new))
 
 
-def drop_identifier(root: Path) -> None:
-    edit_settings(root, 'identifier = "synthetic-book"\n', "")
+def drop_archive_org(root: Path) -> None:
+    edit_settings(root, 'archive_org = "synthetic-book"\n', "")
 
 
 def mark_unreadable(root: Path, model: str) -> None:

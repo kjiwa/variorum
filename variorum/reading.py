@@ -2,6 +2,7 @@
 
 import asyncio
 from collections.abc import Callable
+from typing import get_args, get_type_hints
 
 import pydantic_ai
 from pydantic import BaseModel, ConfigDict
@@ -9,11 +10,21 @@ from pydantic_ai import Agent, BinaryContent, NativeOutput
 from pydantic_ai.capabilities import RaiseContentFilterError
 from pydantic_ai.exceptions import ContentFilterError
 from pydantic_ai.models import Model
-from pydantic_ai.models.openrouter import OpenRouterModel
+from pydantic_ai.models.openrouter import OpenRouterModel, OpenRouterReasoning
 from pydantic_ai.providers.openrouter import OpenRouterProvider
 from pydantic_ai.usage import RunUsage
 
-from variorum.book import PROVIDER, Book, BookError, Reader, read_json, write_json
+from variorum.book import (
+    PROVIDER,
+    Book,
+    BookError,
+    Reader,
+    is_jpeg,
+    read_json,
+    refuse_stale,
+    succeeded,
+    write_json,
+)
 
 # The command owns its output.
 pydantic_ai.BANNER_ENABLED = False
@@ -21,6 +32,7 @@ pydantic_ai.BANNER_ENABLED = False
 MAX_TOKENS = 16000
 TIMEOUT = 900
 WORKERS = 4
+EFFORTS = get_args(get_type_hints(OpenRouterReasoning)["effort"])
 
 SYSTEM = "You transcribe scanned pages of a printed dictionary exactly as printed."
 
@@ -98,7 +110,7 @@ def _agent(model: Model, reader: Reader) -> Agent:
 
 
 async def _transcribe(agent: Agent, prompt: str, image: bytes, usage: RunUsage) -> Page:
-    if not image.startswith(b"\xff\xd8"):
+    if not is_jpeg(image):
         raise ValueError("the image is not a JPEG")
     content = [prompt, BinaryContent(data=image, media_type="image/jpeg")]
     result = await agent.run(content, usage=usage)
@@ -132,30 +144,6 @@ async def _read_page(book: Book, reader: Reader, agent: Agent, prompt: str, leaf
     return "error" not in record
 
 
-def succeeded(book: Book, reader: str, leaf: int) -> dict | None:
-    """The reading, unless there is none or it records a failure."""
-    path = book.reading(reader, leaf)
-    if not path.exists():
-        return None
-    record = read_json(path)
-    return None if "error" in record else record
-
-
-def refuse_stale(book: Book) -> None:
-    """Stop before a reading made with other settings is counted under these."""
-    for leaf in book.leaves:
-        for reader in book.readers:
-            record = succeeded(book, reader.name, leaf)
-            if record is None:
-                continue
-            for key, now in (("model", reader.model), ("reasoning", reader.reasoning)):
-                if record.get(key) != now:
-                    raise BookError(
-                        f"{book.reading(reader.name, leaf)}: read with {key} {record.get(key)!r}, "
-                        f"book.toml has {now!r}; delete the file to read it again"
-                    )
-
-
 def _pending(book: Book) -> tuple[list[tuple[Reader, int]], int]:
     """The pages still to read, and how many cannot be read for want of an image."""
     pending, without_image = [], 0
@@ -167,9 +155,7 @@ def _pending(book: Book) -> tuple[list[tuple[Reader, int]], int]:
                 print(f"leaf {leaf}, {reader.name}: skipped, reading exists")
             elif not book.image(leaf).exists():
                 without_image += 1
-                image = book.image(leaf)
-                hint = "; run fetch first" if book.identifier is not None else f" at {image}"
-                print(f"leaf {leaf}, {reader.name}: failed: no image{hint}")
+                print(f"leaf {leaf}, {reader.name}: failed: no image at {book.image(leaf)}")
             else:
                 pending.append((reader, leaf))
     return pending, without_image
@@ -190,7 +176,17 @@ async def _read_all(
     return results.count(False)
 
 
+def _refuse_unknown_efforts(book: Book) -> None:
+    for reader in book.readers:
+        if reader.reasoning is not None and reader.reasoning not in EFFORTS:
+            raise BookError(
+                f"{book.root / 'book.toml'}: reader {reader.name}: reasoning must be one of "
+                f"{', '.join(EFFORTS)}, not {reader.reasoning!r}"
+            )
+
+
 def read(book: Book, make_model: Callable[[Reader], Model] = openrouter_model) -> int:
+    _refuse_unknown_efforts(book)
     refuse_stale(book)
     pending, without_image = _pending(book)
     failed = asyncio.run(_read_all(book, pending, make_model))
