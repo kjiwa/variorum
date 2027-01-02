@@ -7,9 +7,10 @@ from dataclasses import dataclass
 from pathlib import Path
 
 PROVIDER = "openrouter:"
-TEXT_KEYS = ("headword_language", "gloss_language", "script", "notes")
-KEYS = {*TEXT_KEYS, "body_leaves", "parts_of_speech", "readers"}
-OPTIONAL_KEYS = {"archive_org", "columns"}
+LANGUAGE_KEYS = ("headword_language", "gloss_language")
+TEXT_KEYS = (*LANGUAGE_KEYS, "script", "notes")
+KEYS = {*LANGUAGE_KEYS, "script", "body_leaves", "parts_of_speech", "readers"}
+OPTIONAL_KEYS = {"archive_org", "columns", "notes"}
 
 
 class BookError(Exception):
@@ -84,7 +85,7 @@ def _reader(name: str, table: object) -> Reader:
         isinstance(unreadable, list) and all(type(leaf) is int for leaf in unreadable),
         f"reader {name}: unreadable must be a list of leaves, not {unreadable!r}",
     )
-    return Reader(name, model, reasoning, tuple(unreadable))
+    return Reader(name, model, reasoning, tuple(dict.fromkeys(unreadable)))
 
 
 def _readers(value: object) -> tuple[Reader, ...]:
@@ -113,17 +114,21 @@ def _require_body_leaves(readers: tuple[Reader, ...], leaves: range) -> None:
         _require(not outside, f"reader {reader.name}: unreadable {outside} outside body_leaves")
 
 
+def _is_filled(value: object) -> bool:
+    return isinstance(value, str) and value.strip() != ""
+
+
 def _strings(key: str, value: object) -> tuple[str, ...]:
     _require(
-        isinstance(value, list) and all(isinstance(item, str) for item in value),
-        f"{key} must be a list of strings, not {value!r}",
+        isinstance(value, list) and all(_is_filled(item) for item in value),
+        f"{key} must be a list of strings, none blank, not {value!r}",
     )
     return tuple(value)
 
 
 def _archive_org(value: object) -> str | None:
     _require(
-        value is None or (isinstance(value, str) and value.strip() != ""),
+        value is None or _is_filled(value),
         f"archive_org must be an archive.org item, or left out, not {value!r}",
     )
     return value
@@ -139,8 +144,11 @@ def _book(root: Path, settings: dict) -> Book:
     _require(not missing, f"missing {missing}")
     unknown = ", ".join(sorted(settings.keys() - KEYS - OPTIONAL_KEYS))
     _require(not unknown, f"unknown keys {unknown}")
+    settings = {"notes": "", **settings}
     for key in TEXT_KEYS:
         _require(isinstance(settings[key], str), f"{key} must be a string, not {settings[key]!r}")
+    for key in LANGUAGE_KEYS:
+        _require(_is_filled(settings[key]), f"{key} must not be blank")
     found = Book(
         root=root,
         archive_org=_archive_org(settings.get("archive_org")),

@@ -67,6 +67,12 @@ class Check(unittest.TestCase):
         self.assertIn("leaves a reader cannot read: leaf 1: third\n", out)
         self.assertIn("differing entry counts: 0", out)
 
+    def test_a_leaf_listed_twice_counts_once(self):
+        mark_unreadable(self.book.root, "beta/small")
+        edit_settings(self.book.root, "unreadable = [1]", "unreadable = [1, 1]")
+        self.book = book.load(self.book.root)
+        self.assert_fails("leaves a reader cannot read: 1")
+
     def test_part_of_speech_outside_the_set(self):
         self.edit(self.book.page(1), lambda entries: entries[0].update(pos="adv."))
         self.assert_fails("part-of-speech marks outside the set: 1")

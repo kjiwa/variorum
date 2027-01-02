@@ -17,6 +17,24 @@ class Load(unittest.TestCase):
         self.assertEqual(loaded.leaves, range(1, 2))
         self.assertEqual([r.vendor for r in loaded.readers], ["alpha", "beta", "beta"])
 
+    def test_notes_may_be_left_out(self):
+        root = copy_book(self)
+        edit_settings(root, 'notes = "A headword is printed before its part of speech."\n', "")
+        self.assertEqual(book.load(root).notes, "")
+
+    def test_refuses_a_blank_language_or_mark(self):
+        cases = (
+            ('"Exemplish"', '""', "headword_language"),
+            ('"Exemplish"', '" "', "headword_language"),
+            ('"Sample"', '""', "gloss_language"),
+            ('"Sample"', '" "', "gloss_language"),
+            ('"v.",', '"",', "parts_of_speech"),
+            ('"v.",', '" ",', "parts_of_speech"),
+        )
+        for old, new, message in cases:
+            with self.subTest(key=message, new=new):
+                self.assert_refused(old, new, message)
+
     def test_columns_are_two_unless_set(self):
         self.assertEqual(book.load(BOOK).columns, 2)
         for columns in (1, 2):
