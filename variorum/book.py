@@ -190,7 +190,7 @@ def refuse_stale(book: Book) -> None:
                 if record.get(key) != now:
                     raise BookError(
                         f"{book.reading(reader.name, leaf)}: read with {key} {record.get(key)!r}, "
-                        f"book.toml has {now!r}; delete the file to read it again"
+                        f"book.toml has {now!r}; set it back, or delete the file to read it again"
                     )
 
 
