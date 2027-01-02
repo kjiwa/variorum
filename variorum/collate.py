@@ -5,8 +5,7 @@ import unicodedata
 from collections import Counter
 from difflib import SequenceMatcher
 
-from variorum.book import Book, write_json
-from variorum.reading import refuse_stale, succeeded
+from variorum.book import Book, refuse_stale, succeeded, write_json
 
 FIELDS = ("headword", "pos", "gloss")
 GAP = -0.15

@@ -10,7 +10,6 @@ from tests.support import (
     BOOK,
     assert_refuses_stale_readings,
     copy_book,
-    drop_identifier,
     edit_settings,
     mark_unreadable,
     page,
@@ -18,8 +17,8 @@ from tests.support import (
     stub,
 )
 from variorum import book
-from variorum.book import read_json
-from variorum.reading import build_prompt, openrouter_model, read, succeeded
+from variorum.book import read_json, succeeded
+from variorum.reading import build_prompt, openrouter_model, read
 
 NAMES = ("first", "second", "third")
 # pydantic-ai sends a structured request only for a model it knows to take one.
@@ -182,16 +181,16 @@ class Read(unittest.TestCase):
         self.book.image(1).unlink()
         status, out = quietly(read, self.book, stub(page()))
         self.assertEqual(status, 1)
-        self.assertIn("run fetch first", out)
-
-    def test_a_missing_image_without_an_identifier_is_named(self):
-        drop_identifier(self.book.root)
-        self.book = book.load(self.book.root)
-        self.book.image(1).unlink()
-        status, out = quietly(read, self.book, stub(page()))
-        self.assertEqual(status, 1)
         self.assertIn(f"failed: no image at {self.book.image(1)}", out)
         self.assertNotIn("fetch", out)
+
+    def test_an_unknown_effort_is_refused_before_anything_is_sent(self):
+        third = 'beta/small"\nreasoning = '
+        edit_settings(self.book.root, third + '"low"', third + '"hgih"')
+        calls = []
+        with self.assertRaisesRegex(book.BookError, "reader third: reasoning must be one of .*low"):
+            quietly(read, book.load(self.book.root), stub(page(), calls=calls))
+        self.assertEqual(calls, [])
 
     def test_two_columns_leave_the_prompt_as_it_was(self):
         self.assertEqual(build_prompt(book.load(BOOK)), TWO_COLUMN_PROMPT)

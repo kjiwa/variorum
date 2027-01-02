@@ -1,8 +1,8 @@
 """check: what in the book still needs a person."""
 
-from variorum.book import Book, BookError, read_json
+from variorum.archive import page_link
+from variorum.book import Book, BookError, read_json, succeeded
 from variorum.collate import FIELDS, canonical, compare_key
-from variorum.reading import succeeded
 
 # Gujarati order puts anusvara after the consonants and ignores the under-dot.
 ORDER = str.maketrans({"\u0a82": "\u0aba", "\u0abc": None})
@@ -124,7 +124,8 @@ def check(book: Book) -> int:
     for kind in kinds:
         print(f"{kind}: {sum(found == kind for found, _, _ in failures)}")
     for kind, leaf, detail in sorted(failures, key=lambda f: (kinds.index(f[0]), f[1])):
-        print(f"\n{kind}: leaf {leaf}{detail}\n  {book.link(leaf)}", end="")
+        where = page_link(book, leaf) or book.image(leaf)
+        print(f"\n{kind}: leaf {leaf}{detail}\n  {where}", end="")
     if failures:
         print()
     return 1 if failures else 0

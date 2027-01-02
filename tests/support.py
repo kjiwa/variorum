@@ -71,8 +71,8 @@ def edit_settings(root: Path, old: str, new: str) -> None:
     path.write_text(text.replace(old, new))
 
 
-def drop_identifier(root: Path) -> None:
-    edit_settings(root, 'identifier = "synthetic-book"\n', "")
+def drop_archive_org(root: Path) -> None:
+    edit_settings(root, 'archive_org = "synthetic-book"\n', "")
 
 
 def mark_unreadable(root: Path, model: str) -> None:
@@ -91,7 +91,9 @@ def assert_refuses_stale_readings(case, command):
             toml.write_text(toml.read_text().replace(old, new, 1))
             changed = book.load(root)
             before = changed.reading("second", 1).read_text()
-            with case.assertRaisesRegex(book.BookError, r"second.n0001\.json: .*delete"):
+            with case.assertRaisesRegex(
+                book.BookError, r"second.n0001\.json: .*set it back, or delete"
+            ):
                 quietly(command, changed)
             case.assertEqual(changed.reading("second", 1).read_text(), before)
             case.assertFalse(changed.page(1).exists())

@@ -5,15 +5,11 @@ import re
 import tomllib
 from dataclasses import dataclass
 from pathlib import Path
-from typing import get_args, get_type_hints
-
-from pydantic_ai.models.openrouter import OpenRouterReasoning
 
 PROVIDER = "openrouter:"
 TEXT_KEYS = ("headword_language", "gloss_language", "script", "notes")
 KEYS = {*TEXT_KEYS, "body_leaves", "parts_of_speech", "readers"}
-OPTIONAL_KEYS = {"identifier", "columns"}
-EFFORTS = get_args(get_type_hints(OpenRouterReasoning)["effort"])
+OPTIONAL_KEYS = {"archive_org", "columns"}
 
 
 class BookError(Exception):
@@ -35,7 +31,7 @@ class Reader:
 @dataclass(frozen=True)
 class Book:
     root: Path
-    identifier: str | None
+    archive_org: str | None
     headword_language: str
     gloss_language: str
     script: str
@@ -57,11 +53,6 @@ class Book:
     def readers_of(self, leaf: int) -> tuple[Reader, ...]:
         """The readers that do not list the leaf as unreadable."""
         return tuple(reader for reader in self.readers if leaf not in reader.unreadable)
-
-    def link(self, leaf: int) -> str:
-        if self.identifier is None:
-            return str(self.image(leaf))
-        return f"https://archive.org/details/{self.identifier}/page/n{leaf}"
 
 
 def _require(holds: bool, message: str) -> None:
@@ -85,8 +76,8 @@ def _reader(name: str, table: object) -> Reader:
     )
     reasoning = table.get("reasoning")
     _require(
-        reasoning is None or reasoning in EFFORTS,
-        f"reader {name}: reasoning must be one of {', '.join(EFFORTS)}, not {reasoning!r}",
+        reasoning is None or isinstance(reasoning, str),
+        f"reader {name}: reasoning must be a string, not {reasoning!r}",
     )
     unreadable = table.get("unreadable", [])
     _require(
@@ -130,10 +121,10 @@ def _strings(key: str, value: object) -> tuple[str, ...]:
     return tuple(value)
 
 
-def _identifier(value: object) -> str | None:
+def _archive_org(value: object) -> str | None:
     _require(
         value is None or (isinstance(value, str) and value.strip() != ""),
-        f"identifier must be an archive.org item, or left out, not {value!r}",
+        f"archive_org must be an archive.org item, or left out, not {value!r}",
     )
     return value
 
@@ -152,7 +143,7 @@ def _book(root: Path, settings: dict) -> Book:
         _require(isinstance(settings[key], str), f"{key} must be a string, not {settings[key]!r}")
     found = Book(
         root=root,
-        identifier=_identifier(settings.get("identifier")),
+        archive_org=_archive_org(settings.get("archive_org")),
         columns=_columns(settings.get("columns", 2)),
         leaves=_leaves(settings["body_leaves"]),
         parts_of_speech=_strings("parts_of_speech", settings["parts_of_speech"]),
@@ -177,6 +168,34 @@ def read_json(path: Path) -> dict:
         return json.loads(path.read_text(encoding="utf-8"))
     except (OSError, ValueError) as error:
         raise BookError(f"{path}: {error}") from error
+
+
+def succeeded(book: Book, reader: str, leaf: int) -> dict | None:
+    """The reading, unless there is none or it records a failure."""
+    path = book.reading(reader, leaf)
+    if not path.exists():
+        return None
+    record = read_json(path)
+    return None if "error" in record else record
+
+
+def refuse_stale(book: Book) -> None:
+    """Stop before a reading made with other settings is counted under these."""
+    for leaf in book.leaves:
+        for reader in book.readers:
+            record = succeeded(book, reader.name, leaf)
+            if record is None:
+                continue
+            for key, now in (("model", reader.model), ("reasoning", reader.reasoning)):
+                if record.get(key) != now:
+                    raise BookError(
+                        f"{book.reading(reader.name, leaf)}: read with {key} {record.get(key)!r}, "
+                        f"book.toml has {now!r}; set it back, or delete the file to read it again"
+                    )
+
+
+def is_jpeg(data: bytes) -> bool:
+    return data.startswith(b"\xff\xd8")
 
 
 def write_bytes(path: Path, data: bytes) -> None:

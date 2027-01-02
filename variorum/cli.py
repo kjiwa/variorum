@@ -9,11 +9,20 @@ from variorum import book
 from variorum.archive import fetch
 from variorum.checks import check
 from variorum.collate import merge
-from variorum.reading import read
+
+
+def _read(loaded: book.Book) -> int:
+    if not os.environ.get("OPENROUTER_API_KEY"):
+        raise book.BookError("set OPENROUTER_API_KEY to an OpenRouter key")
+    # The model library takes most of a second to import, and only this command uses it.
+    from variorum.reading import read
+
+    return read(loaded)
+
 
 COMMANDS = {
     "fetch": (fetch, "download the page image of each body leaf from archive.org"),
-    "read": (read, "have each reader transcribe each page image (needs OPENROUTER_API_KEY)"),
+    "read": (_read, "have each reader transcribe each page image (needs OPENROUTER_API_KEY)"),
     "merge": (merge, "write each page, every entry marked agreed or disputed"),
     "check": (check, "count what still needs a person; exit 1 if anything does"),
 }
@@ -34,8 +43,6 @@ def _parser() -> argparse.ArgumentParser:
 def main(argv: list[str] | None = None) -> int:
     args = _parser().parse_args(argv)
     try:
-        if args.command == "read" and not os.environ.get("OPENROUTER_API_KEY"):
-            raise book.BookError("set OPENROUTER_API_KEY to an OpenRouter key")
         return COMMANDS[args.command][0](book.load(args.book))
     except book.BookError as error:
         print(f"variorum: {error}", file=sys.stderr)
