@@ -35,6 +35,9 @@ class Load(unittest.TestCase):
             with self.subTest(key=message, new=new):
                 self.assert_refused(old, new, message)
 
+    def test_refuses_an_empty_set_of_marks(self):
+        self.assert_refused('["n.", "v.", "adj."]', "[]", "parts_of_speech")
+
     def test_refuses_the_keys_the_page_image_answers(self):
         for key, value in (("script", '"Latin"'), ("columns", "1")):
             with self.subTest(key=key):
@@ -65,6 +68,9 @@ class Load(unittest.TestCase):
             '"https://"',
             '"https:///details/synthetic-book"',
             '"https://[archive.org"',
+            '"https://archive.org/details/synthetic-book "',
+            '" https://archive.org/details/synthetic-book"',
+            '"https://archive.org/details/synthetic book"',
         )
         for value in values:
             with self.subTest(value=value):

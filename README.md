@@ -10,8 +10,8 @@ book: no page image and no transcription.
 
 ## Use
 
-`read` needs an [OpenRouter](https://openrouter.ai) key in
-`OPENROUTER_API_KEY`. Give the key a spending limit.
+Reading costs money: get an [OpenRouter](https://openrouter.ai) key and give it
+a spending limit.
 
 ```sh
 uvx variorum <command> [book directory]
@@ -25,12 +25,13 @@ command that stopped is run again.
 | Command | Does | Writes |
 |---|---|---|
 | `fetch` | download the page image of each body leaf from archive.org | `images/n0000.jpg` |
-| `read` | have each reader transcribe each page image (needs an OpenRouter key) | `readings/<reader>/n0000.json` |
+| `read` | have each reader transcribe each page image (needs OPENROUTER_API_KEY) | `readings/<reader>/n0000.json` |
 | `merge` | write each page, every entry marked agreed or disputed | `pages/n0000.json` |
 | `check` | count what still needs a person; exit 1 if anything does | nothing |
 
 `fetch`, `read` and `merge` exit 1 if a page could not be done. All four exit
-2 on an unusable `book.toml` or file.
+2 on an unusable `book.toml` or file, and `fetch` also when `source` is not an
+archive.org item.
 
 ## book.toml
 
@@ -110,10 +111,10 @@ than `book.toml` now gives: set it back, or
 
 ## Agreement
 
-`merge` lines up the readers' entries on a leaf by headword. An entry is
-`agreed` when one reading of its headword, part of speech and gloss is given by
-readers from two vendors, no other reading is, and one of those readers did not
-mark it `uncertain`. Otherwise it is `disputed`, which includes two readers of
+`merge` lines up the readers' entries on a leaf by headword. A reading of an
+entry is its headword, part of speech and gloss. The entry is `agreed` when
+exactly one reading is given by readers from two vendors, and at least one of
+the readers giving it did not mark it `uncertain`. Otherwise it is `disputed`, which includes two readers of
 one vendor agreeing against the rest. Both kinds carry every reader's variant
 under `variants`, `null` where a reader has none. A reader's vendor is the part
 of `model` between `openrouter:` and `/`.
@@ -151,9 +152,9 @@ anusvara sorts after the consonants and the under-dot is ignored. A real book
 may keep a different order in places, so read this count as a list to look at.
 
 A page number is read in the digits of any script, without the punctuation
-around it, and a page with no number, or one not in digits, is passed over. A
-change of numbering that lasts is not listed, and nor is anything in a book
-with fewer than three numbered pages. A number the book itself misprints is.
+around it. A page with no number, or one not in digits, is passed over. `check`
+does not list a lasting change of numbering, or any number in a book with fewer
+than three numbered pages. It does list a number the book itself misprints.
 
 ## Settling
 

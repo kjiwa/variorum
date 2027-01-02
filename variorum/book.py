@@ -120,14 +120,14 @@ def _is_filled(value: object) -> bool:
 
 def _strings(key: str, value: object) -> tuple[str, ...]:
     _require(
-        isinstance(value, list) and all(_is_filled(item) for item in value),
-        f"{key} must be a list of strings, none blank, not {value!r}",
+        isinstance(value, list) and value and all(_is_filled(item) for item in value),
+        f"{key} must be a list of one or more strings, none blank, not {value!r}",
     )
     return tuple(value)
 
 
 def _is_web_address(value: object) -> bool:
-    if not isinstance(value, str):
+    if not isinstance(value, str) or any(char.isspace() for char in value):
         return False
     parts = urlsplit(value)
     return parts.scheme in ("http", "https") and parts.hostname is not None
