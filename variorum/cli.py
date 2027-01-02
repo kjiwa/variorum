@@ -1,4 +1,4 @@
-"""variorum <command> <book directory>."""
+"""variorum <command> [book directory]."""
 
 import argparse
 import os
@@ -36,7 +36,13 @@ def _parser() -> argparse.ArgumentParser:
     commands = parser.add_subparsers(dest="command", required=True, metavar="command")
     for name, (_, summary) in COMMANDS.items():
         command = commands.add_parser(name, help=summary, description=summary)
-        command.add_argument("book", type=Path, help="directory holding book.toml")
+        command.add_argument(
+            "book",
+            nargs="?",
+            type=Path,
+            default=Path("."),
+            help="directory holding book.toml (default: .)",
+        )
     return parser
 
 

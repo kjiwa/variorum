@@ -24,6 +24,11 @@ class Cli(unittest.TestCase):
         status, _ = quietly(main, ["check", str(BOOK)])
         self.assertEqual(status, 0)
 
+    def test_the_book_directory_defaults_to_the_current_one(self):
+        with contextlib.chdir(BOOK):
+            status, out = quietly(main, ["check"])
+        self.assertEqual((status, out), quietly(main, ["check", str(BOOK)]))
+
     def test_fetch_exits_two_without_an_archive_org_item(self):
         root = copy_book(self)
         drop_archive_org(root)
