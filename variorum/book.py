@@ -12,6 +12,7 @@ LANGUAGE_KEYS = ("headword_language", "gloss_language")
 TEXT_KEYS = (*LANGUAGE_KEYS, "notes")
 KEYS = {*LANGUAGE_KEYS, "body_leaves", "parts_of_speech", "readers"}
 OPTIONAL_KEYS = {"notes", "source"}
+READER_KEYS = {"model", "reasoning", "unreadable"}
 
 
 class BookError(Exception):
@@ -67,7 +68,7 @@ def _reader(name: str, table: object) -> Reader:
         f"reader {name!r}: a name is lowercase letters, digits and -",
     )
     _require(isinstance(table, dict), f"reader {name}: must be a table, not {table!r}")
-    unknown = ", ".join(sorted(table.keys() - {"model", "reasoning", "unreadable"}))
+    unknown = ", ".join(sorted(table.keys() - READER_KEYS))
     _require(not unknown, f"reader {name}: unknown keys {unknown}")
     model = table.get("model", "")
     _require(

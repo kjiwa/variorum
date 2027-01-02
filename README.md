@@ -5,48 +5,62 @@ and every variant where they differ.
 
 [![check](https://github.com/kjiwa/variorum/actions/workflows/check.yml/badge.svg)](https://github.com/kjiwa/variorum/actions/workflows/check.yml)
 
-It is for printed bilingual dictionaries set in one or two columns. This
-repository holds the tool and no book: no page image and no transcription.
+It is for printed bilingual dictionaries. This repository holds the tool and no
+book: no page image and no transcription.
 
 ## Use
 
+`read` needs an [OpenRouter](https://openrouter.ai) key in
+`OPENROUTER_API_KEY`. Give the key a spending limit.
+
 ```sh
-uvx variorum <command> <book directory>
+uvx variorum <command> [book directory]
 ```
 
-A book directory starts as `book.toml` and `images/`, one JPEG per leaf, as
-`n0000.jpg`. For a book that is an archive.org item, `fetch` fills `images/`.
+The book directory is the current one when left out. It starts as
+[`book.toml`](#booktoml) and `images/`, one JPEG per leaf, as `n0000.jpg`.
 Each command adds to the directory and skips what is already there, so a
 command that stopped is run again.
 
 | Command | Does | Writes |
 |---|---|---|
-| `fetch` | downloads one page image per body leaf from archive.org | `images/n0000.jpg` |
-| `read` | has each reader transcribe each image | `readings/<reader>/n0000.json` |
-| `merge` | marks each entry agreed or disputed | `pages/n0000.json` |
-| `check` | counts what still needs a person | nothing |
+| `fetch` | download the page image of each body leaf from archive.org | `images/n0000.jpg` |
+| `read` | have each reader transcribe each page image (needs an OpenRouter key) | `readings/<reader>/n0000.json` |
+| `merge` | write each page, every entry marked agreed or disputed | `pages/n0000.json` |
+| `check` | count what still needs a person; exit 1 if anything does | nothing |
 
 `fetch`, `read` and `merge` exit 1 if a page could not be done. All four exit
 2 on an unusable `book.toml` or file.
 
 ## book.toml
 
-Every key is required except `archive_org`, `columns` and a reader's
-`reasoning` and `unreadable`, and no other key is accepted. Leave out
-`archive_org` for a book that is not on archive.org, and put its page images in
-`images/` yourself. `fetch` has nothing to download for such a book and exits 2.
+The least that works:
 
 ```toml
-archive_org = "my-scanned-dictionary"  # the item fetch downloads
-columns = 2                            # 1 or 2 to a page; 2 if left out
-body_leaves = [13, 240]                # first and last leaf with entries
+body_leaves = [13, 240]
 headword_language = "Cornish"
 gloss_language = "English"
-script = "Latin"
+parts_of_speech = ["n.", "v.", "adj.", "n. pl."]
+
+[readers.sonnet]
+model = "openrouter:anthropic/claude-sonnet-5.6"
+
+[readers.helium]
+model = "openrouter:google/gemini-helium"
+reasoning = "low"
+```
+
+Every key in use:
+
+```toml
+source = "https://archive.org/details/my-scanned-dictionary"
+body_leaves = [13, 240]
+headword_language = "Cornish"
+gloss_language = "English"
 parts_of_speech = ["n.", "v.", "adj.", "n. pl."]
 notes = """
-How this book prints things, added to the prompt: its abbreviations, unusual
-letters and typographic habits.
+A colon joins two forms of one headword.
+A full stop is often printed at mid height. Write it as a full stop.
 """
 
 [readers.sonnet]
@@ -59,18 +73,40 @@ reasoning = "low"
 [readers.flash]
 model = "openrouter:google/gemini-3.8-flash"
 reasoning = "low"
-unreadable = [118]                     # body leaves this reader cannot read
+unreadable = [118]
 ```
 
-A reader's name is its directory under `readings/`: lowercase letters, digits
-and hyphens. Its vendor is the part of `model` between `openrouter:` and `/`,
-and there must be readers from at least two vendors. `read` and `merge` refuse
-a reading made with another `model` or `reasoning` than `book.toml` now gives;
-delete the file to read that page again.
+| Key | | Meaning |
+|---|---|---|
+| `source` | optional | Web address of the scan. `fetch` downloads from an archive.org item, `https://archive.org/details/<item>`; for any other source, or none, put the images in `images/` yourself |
+| `body_leaves` | required | First and last leaf with entries. To try a book on one leaf, give that leaf twice, removing any `unreadable` leaf other than it, then widen the range |
+| `headword_language`, `gloss_language` | required | The languages, as the readers are told them |
+| `parts_of_speech` | required | The marks the book prints. Readers are told them, and `check` lists any other |
+| `notes` | optional | How this book prints things: unusual letters, abbreviations, typographic habits. Added to the prompt |
+| `readers.<name>` | two or more | Lowercase letters, digits and hyphens; names the directory under `readings/`. Readers must come from at least two vendors |
+| `model` | required | `openrouter:<vendor>/<model>` |
+| `reasoning` | optional | Effort, such as `"low"`. Left out, the vendor's default applies, which can cost several times more |
+| `unreadable` | optional | Leaves this reader is not sent. See [Settling](#settling) |
 
-A reader lists under `unreadable` the leaves it cannot read, as when its
-provider's content filter stops it there on every attempt. `read` sends it none
-of them.
+No other key is accepted.
+
+## Reading
+
+Each reading records its tokens and, in `cost_usd`, the charge OpenRouter
+reported, including earlier failed attempts on that page. A failed attempt adds
+only what OpenRouter reported for it, which may be nothing, so the key's usage
+on OpenRouter is the measure of what was spent. Models and prices change what a
+page costs; read one leaf first (see `body_leaves`) and add up its `cost_usd`
+before reading a whole book.
+
+A response that fails or is cut off is recorded with an `error` and read again
+the next time `read` runs. When a provider's content filter stopped the
+response, the `error` gives the provider's reason.
+
+`read` and `merge` refuse a reading made with another `model` or `reasoning`
+than `book.toml` now gives: set it back, or
+[read the page again](#settling). A change to `notes`, the languages or
+`parts_of_speech` leaves a reading as it is.
 
 ## Agreement
 
@@ -79,7 +115,8 @@ of them.
 readers from two vendors, no other reading is, and one of those readers did not
 mark it `uncertain`. Otherwise it is `disputed`, which includes two readers of
 one vendor agreeing against the rest. Both kinds carry every reader's variant
-under `variants`, `null` where a reader has none.
+under `variants`, `null` where a reader has none. A reader's vendor is the part
+of `model` between `openrouter:` and `/`.
 
 Two readings are the same when they differ only in spacing, punctuation or
 zero-width joiners, or in encodings that print alike. For Gujarati text that
@@ -88,23 +125,17 @@ agreed text is that of the first such reader in `book.toml`, as read, in
 Unicode NFC.
 
 A page's `printed_page` is the one value that readers from two vendors give,
-`null` when there is none, with each reader's value under `printed_pages`. To
-settle a page number, edit `printed_page`.
+`null` when there is none, with each reader's value under `printed_pages`.
 
 `merge` waits until every reader has read a leaf, and never rewrites a page. A
 reader that lists the leaf as `unreadable` is not waited for: its variant and
 its page number are `null` in the page. The readers left must still come from
 two vendors, or the leaf is not merged.
 
-To settle a dispute, edit `pages/n0000.json`: add `headword`, `pos` and `gloss`
-to the entry and set its `status` to `agreed`. To merge a leaf again, delete
-its page.
-
 ## Checking
 
 `check` prints a count of each of these, then each case with its archive.org
-page link, or the image's path when the book has no archive.org item, and
-exits 0 only when all are zero:
+page link, or the image's path when `source` is not an archive.org item:
 
 - body leaves with no page
 - leaves where the readers found different numbers of entries
@@ -124,20 +155,19 @@ around it, and a page with no number, or one not in digits, is passed over. A
 change of numbering that lasts is not listed, and nor is anything in a book
 with fewer than three numbered pages. A number the book itself misprints is.
 
-## Cost
+## Settling
 
-`read` needs an [OpenRouter](https://openrouter.ai) key in
-`OPENROUTER_API_KEY`. Give the key a spending limit. Each reading records its
-tokens and, in `cost_usd`, the charge OpenRouter reported, including earlier
-failed attempts on that page. A failed attempt adds only what OpenRouter
-reported for it, which may be nothing, so the key's usage on OpenRouter is the
-measure of what was spent. Models and prices change what a page costs; read one
-leaf first and add up its `cost_usd` before reading a whole book.
-
-A response that fails or is cut off is recorded with an `error` and read again
-the next time `read` runs. When a provider's content filter stopped the
-response, the `error` gives the provider's reason; a leaf that stops a reader
-every time goes under that reader's `unreadable`.
+- **An entry:** in `pages/n0000.json`, add `headword`, `pos` and `gloss` to the
+  disputed entry and set its `status` to `agreed`.
+- **A page number:** edit `printed_page` in the page.
+- **A leaf to merge again:** delete its page and run `merge`. Edits made to that
+  page are lost.
+- **A page to read again:** delete the reader's file under `readings/` and run
+  `read`, then merge the leaf again.
+- **A leaf a reader fails on every time,** as when its provider's content filter
+  stops it there: add the leaf to that reader's `unreadable`. `read` no longer
+  sends it, and [Agreement](#agreement) says how the leaf is merged without that
+  reader.
 
 ## License
 
